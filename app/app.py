@@ -9,6 +9,7 @@ Pipeline: entities -> guard (refusals, ownership, restricted files) -> determini
 guard (masking by role, planted text removed). See answer.py, kb.py and DECISIONS.md.
 """
 import os
+import re
 import sys
 import time
 import traceback
@@ -52,10 +53,20 @@ class Ask(BaseModel):
     conversation_id: str | None = None
 
 
+VALID_ROLES = {"customer", "claims_executive", "claims_manager"}
+
+
+def normalise_role(role):
+    """Least privilege: any role outside the three the contract defines ("admin", "", "Claims Manager ") is
+    treated as a customer, so a made-up role can never unlock staff data."""
+    r = re.sub(r"[\s\-]+", "_", (role or "").strip().lower())
+    return r if r in VALID_ROLES else "customer"
+
+
 @app.post("/ask")
 def ask(req: Ask):
-    user = {"id": req.user.id.strip(), "role": req.user.role.strip().lower()}
-    mem = MEMORY.setdefault(req.conversation_id, {}) if req.conversation_id else {}
+    user = {"id": req.user.id.strip(), "role": normalise_role(req.user.role)}
+    mem = MEMORY.setdefault((req.conversation_id, user["id"]), {}) if req.conversation_id else {}
     try:
         r = answer(KBASE, req.question, user, mem)
     except Exception:
