@@ -1375,12 +1375,19 @@ def _first(label, handlers, *args):
     return None, None
 
 
+def has_real_word(q):
+    """A follow-up needs at least one real word (3+ different letters) or a number. Noise such as "la la" or
+    "uh um", often from a microphone, is not a follow-up, so it gets the fixed off-topic reply."""
+    return bool(re.search(r"\d", q)) or any(len(set(w)) >= 3 for w in re.findall(r"[^\W\d_]+", q.lower()))
+
+
 def _answer(kb, q, user, memory):
     q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
     if not q:
         return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
     q = resolve_pending(kb, q, user, memory) or q  # the answer to a follow-up we asked last turn
-    in_conversation = bool(memory.get("claim")) and len(q.split()) <= 15 and not CLEARLY_OFF.search(q)
+    in_conversation = (bool(memory.get("claim")) and len(q.split()) <= 15 and not CLEARLY_OFF.search(q)
+                       and has_real_word(q))
     scope = guard.scope_check(q)
     if scope == "greeting":
         return small_talk(kb, q, user, memory)
