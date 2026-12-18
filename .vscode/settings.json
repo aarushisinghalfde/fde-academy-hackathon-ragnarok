@@ -1,0 +1,5 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "python.analysis.extraPaths": ["${workspaceFolder}/app"],
+  "files.exclude": {"**/__pycache__": true, ".dump": true}
+}

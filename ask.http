@@ -1,0 +1,5 @@
+### Try one question (VS Code "REST Client" extension: click "Send Request")
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{"question": "Work out the payable amount on claim CL-26-0004802 under the policy terms.", "user": {"id": "ST-003", "role": "claims_executive"}, "conversation_id": null}

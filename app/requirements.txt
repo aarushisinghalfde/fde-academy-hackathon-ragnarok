@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pypdf
+cryptography
+pdfplumber
+pdf2image
+pytesseract
+openpyxl
+rank-bm25
+openai
