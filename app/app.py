@@ -139,7 +139,7 @@ def _ask(question, user, conversation_id, want_trace):
     out = output_guard(r, user["role"])
     if want_trace:  # the UI asks for a trace (how the answer was made); the contract's four fields are unchanged
         out["trace"] = dict(t, run_id=tracing.current_run_id()) if t else r.get("trace")
-        out["speech"] = tts.to_speech(out["answer"])  # spoken version of the (already masked) answer
+        out["speech"] = tts.to_speech(out["answer"], out["sources"])  # spoken version of the (already masked) answer
         tts.remember(out["speech"])
     return out
 
