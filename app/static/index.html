@@ -68,12 +68,13 @@
   /* ---------- chat ---------- */
   main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
   #chat { position: relative; overflow-y: auto; overflow-x: hidden; padding: 28px 28px 16px; }
-  .empty { max-width: 620px; margin: 7vh auto 0; text-align: center; color: var(--muted); }
+  .empty { max-width: 760px; margin: 6vh auto 0; text-align: center; color: var(--muted); }
   .empty h3 { color: var(--ink); font-size: 21px; margin: 0 0 8px; font-weight: 650; }
   .empty p { margin: 0 auto; max-width: 520px; }
-  .empty .who-line { display: inline-block; margin-bottom: 14px; font-size: 12.5px; background: var(--teal-soft); color: var(--teal);
+  .empty .who-line { display: inline-block; margin-bottom: 12px; font-size: 12.5px; background: var(--teal-soft); color: var(--teal);
                      padding: 3px 10px; border-radius: 999px; font-weight: 600; }
-  .starter { display: grid; gap: 8px; margin-top: 26px; text-align: left; }
+  .starter { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 24px; text-align: left; }
+  .starter .lbl { grid-column: 1 / -1; }
   .starter .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
   .msg { display: flex; margin: 0 auto 16px; max-width: 820px; }
   .msg.user { justify-content: flex-end; }
@@ -83,7 +84,11 @@
           padding: 16px 20px; width: 100%; min-width: 0; }
   .card.refused { border-left: 4px solid var(--red); }
   .card.error { border-left: 4px solid var(--amber); }
-  .card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 44px; }
+  .card { position: relative; }
+  .card > .tools { position: absolute; top: 14px; right: 16px; }
+  .text .lead { padding-right: 40px; }
+  .card .top + .text .lead { padding-right: 0; }
   .card .top:empty { display: none; }
   .value { font-size: 24px; font-weight: 700; color: var(--teal); line-height: 1.2; overflow-wrap: anywhere; }
   .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; letter-spacing: .03em; white-space: nowrap; }
@@ -92,13 +97,13 @@
   .b-llm { background: var(--amber-soft); color: var(--amber); }
   .b-nf { background: var(--blue-soft); color: var(--navy-2); }
   .b-err { background: var(--amber-soft); color: var(--amber); }
-  .tools { margin-left: auto; display: flex; gap: 6px; flex: none; }
+  .tools { display: flex; gap: 6px; flex: none; }
   .icon { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 9px; font-size: 13px; color: var(--muted); }
   .icon:hover { background: #f6f8fa; color: var(--ink); }
 
   .text { overflow-wrap: anywhere; line-height: 1.65; }
   .text p { margin: 0 0 10px; } .text p:last-child { margin-bottom: 0; }
-  .text .lead { font-size: 15.5px; font-weight: 500; }
+  .text .lead { font-size: 16px; font-weight: 600; line-height: 1.5; }
   .text .pre { white-space: pre-wrap; }
   .text .sub-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
   .text ul { margin: 0 0 10px; padding-left: 20px; } .text li { margin: 2px 0; }
@@ -114,7 +119,23 @@
   .srow .file { font-size: 13px; color: var(--ink); font-weight: 500; margin-right: 2px; overflow-wrap: anywhere; }
   .chip { border: 1px solid #cfd8e3; background: #f8fafc; border-radius: 7px; padding: 2px 9px; font-size: 12.5px; color: var(--navy-2); text-align: left; overflow-wrap: anywhere; }
   .chip:hover { border-color: var(--teal); background: var(--teal-soft); }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--faint); }
+  .meta { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .meta.ok::before { content: "✓ "; color: var(--green); font-weight: 700; }
+  .meta.warn { color: var(--amber); }
+  .meta.warn::before { content: "⚠ "; }
+  .pill-v { font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; white-space: nowrap; }
+  .p-yes { background: var(--green-soft); color: var(--green); }
+  .p-no { background: var(--red-soft); color: var(--red); }
+  .p-ref { background: var(--red-soft); color: var(--red); }
+  .p-nf { background: var(--blue-soft); color: var(--navy-2); }
+  .p-err { background: var(--amber-soft); color: var(--amber); }
+  .text .hl { color: var(--teal); font-weight: 700; }
+  .quote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--teal); background: #f6f9fb; border-radius: 0 8px 8px 0;
+           font-size: 14px; color: var(--ink); }
+  .quote .qcap { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .quote .qcap::before { content: "Quoted from "; font-weight: 400; }
+  .dtype { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+           border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
   .retry { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 12px; font-size: 13px; margin-top: 10px; }
   .retry:hover { border-color: var(--teal); background: var(--teal-soft); }
 
@@ -183,7 +204,7 @@
     <div class="spacer"></div>
     <div class="pills">
       <span class="pill" id="health" title="Connection to the assistant"><span class="dot"></span>Connecting…</span>
-      <span class="pill date">Today: 18 December 2026</span>
+      <span class="pill date" title="LaneSure's assistant answers as of this date (the case-study date), so &quot;today&quot; in answers means 18 December 2026.">Answers as of 18 Dec 2026</span>
     </div>
     <button class="menu" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
   </header>
@@ -201,10 +222,9 @@
     </div>
     <h2>Conversation</h2>
     <button class="btn" id="newconv">＋ New conversation</button>
-    <h2>Try asking</h2>
-    <div class="examples" id="examples"></div>
     <details class="help">
       <summary>Voice and privacy</summary>
+      <p>Example questions for your role are on the start screen; press New conversation to see them again.</p>
       <p>🎤 Press the microphone and ask out loud; the answer is read back to you. Voice works in Chrome and Edge.</p>
       <p>🔒 What you see depends on your role: executives see contact details masked to the last four characters,
         Aadhaar numbers are always masked, and nothing can be approved or changed here.</p>
@@ -267,11 +287,6 @@ const EXAMPLES = {
   ],
 };
 const ROLE_NAMES = { customer: "Customer", claims_executive: "Claims executive", claims_manager: "Claims manager" };
-const KINDS = {
-  "b-det": "Worked out by LaneSure's rules and data, without an AI model",
-  "b-llm": "Found by searching the documents; an AI model wrote the answer",
-  "b-nf":  "Found by searching the documents",
-};
 
 const $ = (s) => document.querySelector(s);
 const state = { preset: "exec", conv: newId(), busy: false, listening: false };
@@ -291,26 +306,19 @@ function renderWho() {
   for (const p of PRESETS) {
     const lab = el("label", p.key === state.preset ? "on" : "");
     const r = el("input"); r.type = "radio"; r.name = "who"; r.checked = p.key === state.preset;
-    r.addEventListener("change", () => { state.preset = p.key; renderWho(); renderExamples(); newConversation(true); });
+    r.addEventListener("change", () => { state.preset = p.key; renderWho(); newConversation(true); });
     const t = el("div", "t"); t.append(el("span", "r", p.label), el("span", "i", p.sub));
     lab.append(r, t); box.append(lab);
   }
   $("#custom").classList.toggle("show", state.preset === "other");
 }
 function examplesFor(role) { return EXAMPLES[role] || EXAMPLES.customer; }
-function renderExamples() {
-  const box = $("#examples"); box.innerHTML = "";
-  for (const q of examplesFor(user().role)) {
-    const b = el("button", "", q); b.addEventListener("click", () => { closeMenu(); ask(q); }); box.append(b);
-  }
-}
 function renderEmpty() {
   const u = user(); const e = el("div", "empty"); e.id = "empty";
   e.append(el("span", "who-line", `Signed in as ${ROLE_NAMES[u.role] || u.role} · ${u.id}`),
-    el("h3", "", "How can I help with a claim today?"),
-    el("p", "", "Ask about a claim's status or payable amount, who can approve it, a policy rule, a garage, or a circular. Every answer names the document and clause it comes from."));
-  const s = el("div", "starter"); s.append(el("div", "lbl", "Try one of these"));
-  for (const q of examplesFor(u.role).slice(0, 3)) { const b = el("button", "", q); b.addEventListener("click", () => ask(q)); s.append(b); }
+    el("h3", "", "How can I help with a claim today?"));
+  const s = el("div", "starter"); s.append(el("div", "lbl", "Try asking"));
+  for (const q of examplesFor(u.role)) { const b = el("button", "", q); b.addEventListener("click", () => ask(q)); s.append(b); }
   e.append(s); $("#chat").append(e);
 }
 function newConversation() {
@@ -323,17 +331,26 @@ function addTyping() { const m = el("div", "msg"); const c = el("div", "card"); 
   c.append(t); m.append(c); $("#chat").append(m); scroll(); return m; }
 function scroll() { const c = $("#chat"); c.scrollTop = c.scrollHeight; }
 
-// ---------- answer formatting (display only; the answer text itself is unchanged) ----------
-const OPS = /\s([+−=]|-)\s/;
+// ---------- answer formatting (display only; the answer text from /ask is not changed, only laid out) ----------
+const QUOTE_RE = /\s*\(?["“]([^"”]{40,})["”]\)?/g;
+const SENT_SPLIT = /(?<=[.!?])\s+(?=[A-Z₹("'\u0001])/;
+const words = (s) => (String(s).toLowerCase().match(/[a-z0-9₹]+/g) || []);
+function overlap(a, b) { // share of a's words that also appear in b
+  const wa = words(a), wb = new Set(words(b)); if (!wa.length) return 0;
+  return wa.filter(w => wb.has(w)).length / wa.length;
+}
+function cap(s) { s = s.trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
+function norm(s) { return String(s).toLowerCase().replace(/[\s,]/g, ""); }
+
 function calcBlock(sentence) {
   // "Parts ₹31,470 + labour ₹6,000 − deductible ₹1,500 = ₹35,970." -> one line per term.
   const parts = sentence.replace(/\.$/, "").split(/\s([+−=]|-)\s/);
   const ops = parts.filter((_, i) => i % 2 === 1);
-  if (ops.length < 2 || !ops.includes("=") || ops.filter(o => o === "=").length > 1) return null;
+  if (ops.length < 2 || ops.filter(o => o === "=").length !== 1) return null;
   const box = el("div", "calc");
   for (let i = 0; i < parts.length; i += 2) {
     const op = i === 0 ? "" : parts[i - 1];
-    const row = el("div", op === "=" ? "total" : ""); row.append(el("span", "op", op), el("span", "", parts[i]));
+    const row = el("div", op === "=" ? "total" : ""); row.append(el("span", "op", op), el("span", "", cap(parts[i])));
     box.append(row);
   }
   return box;
@@ -350,69 +367,161 @@ function listBlock(sentence) {
   if (items.length < 3) return null;
   const frag = document.createDocumentFragment();
   if (m) frag.append(el("div", "sub-h", m[1]));
-  const ul = el("ul"); for (const it of items) ul.append(el("li", "", it)); frag.append(ul);
+  const ul = el("ul"); for (const it of items) ul.append(el("li", "", cap(it))); frag.append(ul);
   return frag;
 }
-function renderText(answer) {
-  const box = el("div", "text"); answer = String(answer ?? "");
-  if (answer.includes("\n") || answer.length < 220) { box.append(el("p", "pre", answer)); return box; }
-  const sentences = answer.split(/(?<=[.!?])\s+(?=[A-Z₹("'])/);
-  box.append(el("p", "lead", sentences.shift()));
+
+// Splits an answer into: a lead sentence, body sentences, and quoted passages (shown as callouts).
+function parseAnswer(text) {
+  const quotes = [];
+  let t = String(text ?? "").replace(QUOTE_RE, (_, q) => { quotes.push({ text: q.trim(), caption: "" }); return ` \u0001${quotes.length - 1}\u0001.`; });
+  const out = [];
+  for (let s of t.split(SENT_SPLIT)) {
+    const m = s.match(/\u0001(\d+)\u0001/);
+    if (m) {
+      s = s.replace(/\s*\u0001\d+\u0001\.?/, "").replace(/\s*\.+\)?\s*\.?$/, "").trim();
+      if (/:$/.test(s) || !s) { // "The weekly bulletin X records:" becomes the callout's caption
+        quotes[+m[1]].caption = readableCaption(s);
+        continue;
+      }
+      s = s.replace(/[,;:]$/, "") + ".";
+    }
+    s = s.trim(); if (!s) continue;
+    // Drop a sentence that only restates a quoted passage.
+    if (quotes.some(q => overlap(s, q.text) >= 0.8)) continue;
+    out.push(s);
+  }
+  return { sentences: out, quotes };
+}
+
+function readableCaption(s) {
+  // "The weekly bulletin bulletin_2026-11-16.md records:" -> "the weekly Bulletin 2026-11-16"
+  return s.replace(/:$/, "").replace(/\s+(records|says|states|reads|notes)$/i, "")
+    .replace(/(\w+\s+)?([\w.-]+\.(?:md|pdf|docx?|xlsx?|txt))\b/gi, (all, prev, file) => {
+      const name = docName(file);
+      return (prev && name.toLowerCase().startsWith(prev.trim().toLowerCase()) ? "" : (prev || "")) + name;
+    })
+    .replace(/^(The|A|An)\s/, (w) => w.toLowerCase());
+}
+function headlineFor(r) {
+  // What sits at the top of the card: a verdict pill, a value, or nothing.
+  if (r.refused) return { pill: ["p-ref", "Declined"] };
+  if (r.value === "not_found") return { pill: ["p-nf", "Not available"] };
+  const v = r.value;
+  if (v === null || v === undefined || v === "") return {};
+  if (/^(yes|no)$/i.test(String(v))) return { pill: /^y/i.test(v) ? ["p-yes", "Yes"] : ["p-no", "No"], yesno: true };
+  let shown = (typeof v === "number" && /₹/.test(r.answer)) ? inr(v) : String(v);
+  if (/^[a-z][a-z ]*$/.test(shown)) shown = cap(shown); // claim status: "settled" -> "Settled"
+  return { value: shown };
+}
+
+function renderBody(r, head) {
+  const box = el("div", "text");
+  let answer = String(r.answer ?? "");
+  if (answer.includes("\n")) { box.append(el("p", "pre", answer)); return box; }
+  // Yes/no answers: the pill already says it, so drop the leading "No." / "Yes –".
+  if (head.yesno) answer = cap(answer.replace(/^(yes|no)\b\s*[.,:;]?\s*(?:[–—-]\s*)?/i, ""));
+  let { sentences, quotes } = parseAnswer(answer);
+  // Value answers: drop an opening phrase that only repeats the value ("₹5,000." / "48 hours:" / "A Claims Executive.").
+  if (head.value && sentences.length) {
+    const m = sentences[0].match(/^(.{1,60}?)(?:[.:]\s+|\s[–—]\s|\.$)(.*)$/);
+    if (m && norm(m[1]).includes(norm(head.value)) && m[1].length <= head.value.length + 20) {
+      head.value = cap(m[1].replace(/^(an?|the)\s+/i, ""));  // "₹2,500 per claim", "Every 48 hours"
+      if (m[2]) sentences[0] = cap(m[2]); else sentences.shift();
+    }
+  }
+  const lead = sentences.shift();
+  if (lead) {
+    const p = el("p", "lead");
+    // If the lead sentence already contains the value, highlight it there instead of repeating it above.
+    const i = head.value ? lead.toLowerCase().indexOf(head.value.toLowerCase()) : -1;
+    if (i >= 0) { const n = head.value.length; p.append(lead.slice(0, i), el("strong", "hl", lead.slice(i, i + n)), lead.slice(i + n)); head.value = null; }
+    else p.textContent = lead;
+    box.append(p);
+  }
   let para = [];
   const flush = () => { if (para.length) { box.append(el("p", "", para.join(" "))); para = []; } };
   for (const s of sentences) {
-    const block = (OPS.test(s) && calcBlock(s)) || listBlock(s);
+    const block = (/\s=\s/.test(s) && calcBlock(s)) || listBlock(s);
     if (block) { flush(); box.append(block); } else para.push(s);
   }
   flush();
+  for (const q of quotes) {
+    const bq = el("blockquote", "quote");
+    if (q.caption) bq.append(el("div", "qcap", q.caption));
+    bq.append(el("div", "", q.text)); box.append(bq);
+  }
   return box;
 }
+
+// ---------- sources: readable names; each button still opens the exact reference ----------
+const DOC_TYPES = { pdf: "PDF", docx: "Word", doc: "Word", xlsx: "Excel", xls: "Excel", md: "Note", txt: "Note", wav: "Recording", mp3: "Recording", png: "Image", jpg: "Image" };
+function docName(file) {
+  const base = file.replace(/\.[A-Za-z0-9]{2,5}$/, "").replace(/^\d+_/, "").replace(/_/g, " ").trim();
+  return cap(base);
+}
+function placeName(loc) {
+  const l = loc.trim();
+  let m;
+  if ((m = l.match(/^sheet\s+(.+)$/i))) return `${m[1].replace(/_/g, " ")} sheet`;
+  if ((m = l.match(/^item\s+(\d+)$/i))) return `Entry ${m[1]}`;
+  if (/^whole$/i.test(l)) return "Whole document";
+  if (/^transcript$/i.test(l)) return "Call transcript";
+  if (/^image$/i.test(l)) return "View image";
+  return cap(l);
+}
 function renderSources(sources) {
-  // Group "file.pdf, clause X" refs by file; each clause chip still opens its original ref.
-  const s = el("div", "srcs"); s.append(el("div", "lbl", `Sources (${sources.length})`));
+  const s = el("div", "srcs"); s.append(el("div", "lbl", sources.length === 1 ? "Source" : `Sources (${sources.length})`));
   const groups = new Map();
   for (const ref of sources) {
-    const m = String(ref).match(/^(.+?\.[A-Za-z0-9]{2,5}),\s*(.+)$/);
-    const key = m ? m[1] : ref;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ ref, label: m ? m[2] : null });
+    const str = String(ref);
+    let key, label, type;
+    const db = str.match(/^database:\s*(.+)$/i);
+    const fm = str.match(/^(.+?\.([A-Za-z0-9]{2,5})),\s*(.+)$/);
+    const bare = str.match(/^.+\.([A-Za-z0-9]{2,5})$/);
+    if (db) { key = "Claims database"; type = "Records"; label = db[1].split(/,\s*/).map(x => x.replace(/_/g, " ")).join(", "); }
+    else if (fm) { key = docName(fm[1]); type = DOC_TYPES[fm[2].toLowerCase()] || "File"; label = placeName(fm[3]); }
+    else if (bare) { key = docName(str); type = DOC_TYPES[bare[1].toLowerCase()] || "File"; label = "Open"; }
+    else { key = str; type = ""; label = "Open"; }
+    if (!groups.has(key)) groups.set(key, { type, items: [] });
+    groups.get(key).items.push({ ref: str, label });
   }
-  for (const [file, items] of groups) {
+  for (const [name, g] of groups) {
     const row = el("div", "srow");
-    if (items.some(x => x.label)) {
-      row.append(el("span", "file", file));
-      for (const it of items) {
-        const b = el("button", "chip", it.label || "whole document"); b.title = `Open ${it.ref}`;
-        b.addEventListener("click", () => openSource(it.ref)); row.append(b);
-      }
-    } else {
-      for (const it of items) { const b = el("button", "chip", it.ref); b.title = `Open ${it.ref}`; b.addEventListener("click", () => openSource(it.ref)); row.append(b); }
+    if (g.type) row.append(el("span", "dtype", g.type));
+    row.append(el("span", "file", name));
+    const seen = new Set();
+    for (const it of g.items) {
+      if (seen.has(it.label)) continue; seen.add(it.label);
+      const b = el("button", "chip", it.label); b.title = `Open ${it.ref}`;
+      b.addEventListener("click", () => openSource(it.ref)); row.append(b);
     }
     s.append(row);
   }
   return s;
 }
 
+function basisFor(r) {
+  if (r.refused || !r.trace) return null;
+  if (r.trace.llm_answered) return ["warn", "Written with AI from LaneSure's documents. Check the sources before relying on it."];
+  if (r.trace.llm_used) return ["", "Found in LaneSure's documents."];
+  return ["ok", "Worked out from LaneSure's documents and records, without AI."];
+}
+
 function renderAnswer(holder, r) {
   holder.innerHTML = "";
+  const head = headlineFor(r);
   const c = el("div", "card" + (r.refused ? " refused" : ""));
+  const body = renderBody(r, head);   // may move the value into the lead sentence
   const top = el("div", "top");
-  if (r.refused) top.append(el("span", "badge b-ref", "DECLINED"));
-  else if (r.value === "not_found") top.append(el("span", "badge b-nf", "NOT IN LANESURE'S DATA"));
-  else if (r.value !== null && r.value !== undefined && r.value !== "") {
-    const v = (typeof r.value === "number" && /₹/.test(r.answer)) ? inr(r.value) : String(r.value);
-    top.append(el("span", "value", v));
-  }
+  if (head.pill) top.append(el("span", "pill-v " + head.pill[0], head.pill[1]));
+  if (head.value) top.append(el("span", "value", head.value));
   const tools = el("div", "tools"); const say = el("button", "icon", "🔊"); say.title = "Read aloud"; say.setAttribute("aria-label", "Read this answer aloud");
-  say.addEventListener("click", () => speak(r.answer)); tools.append(say); top.append(tools);
-  c.append(top, renderText(r.answer));
+  say.addEventListener("click", () => speak(r.answer)); tools.append(say);
+  c.append(tools); if (top.childElementCount) c.append(top); c.append(body);
   if (r.sources && r.sources.length) c.append(renderSources(r.sources));
-  if (r.trace) {
-    const kind = r.trace.llm_answered ? ["b-llm", "RETRIEVAL + LLM"] : r.trace.llm_used ? ["b-nf", "RETRIEVAL ONLY"] : ["b-det", "DETERMINISTIC"];
-    const meta = el("div", "meta"); const b = el("span", "badge " + kind[0], kind[1]); b.title = KINDS[kind[0]]; meta.append(b);
-    if (r.trace.route && r.trace.route.toLowerCase() !== kind[1].toLowerCase()) meta.append(el("span", "", r.trace.route));
-    c.append(meta);
-  }
+  const basis = basisFor(r);
+  if (basis) { const m = el("div", "meta " + basis[0], basis[1]); if (r.trace.route) m.title = `How it was answered: ${r.trace.route}`; c.append(m); }
   holder.append(c);
   // Long answers: show the start of the answer (with its question), not the bottom of the card.
   const chat = $("#chat"), qMsg = holder.previousElementSibling;
@@ -420,7 +529,7 @@ function renderAnswer(holder, r) {
 }
 function renderError(holder, q, msg) {
   holder.innerHTML = "";
-  const c = el("div", "card error"); const top = el("div", "top"); top.append(el("span", "badge b-err", "NOT ANSWERED"));
+  const c = el("div", "card error"); const top = el("div", "top"); top.append(el("span", "pill-v p-err", "Not answered"));
   const retry = el("button", "retry", "↻ Try again");
   retry.addEventListener("click", () => { holder.remove(); [...document.querySelectorAll(".msg.user")].pop()?.remove(); ask(q); });
   c.append(top, el("div", "text", msg), retry); holder.append(c); scroll();
@@ -512,7 +621,7 @@ $("#newconv").addEventListener("click", () => newConversation());
 $("#stop").addEventListener("click", stopSpeaking);
 $("#dclose").addEventListener("click", () => $("#drawer").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#drawer").classList.remove("open"); });
-$("#crole").addEventListener("change", () => { renderExamples(); newConversation(); });
+$("#crole").addEventListener("change", () => newConversation());
 $("#cid").addEventListener("change", () => { if (!$(".msg")) newConversation(); });
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
 
@@ -523,7 +632,7 @@ fetch("/health").then(r => r.json()).then(j => {
 // Demo links: ?as=cust|exec|mgr&q=question[&src=1] signs in as that role and asks on load (reading aloud off).
 const params = new URLSearchParams(location.search);
 if (PRESETS.some(p => p.key === params.get("as"))) state.preset = params.get("as");
-renderWho(); renderExamples(); renderEmpty();
+renderWho(); renderEmpty();
 if (params.get("q")) {
   $("#speak").checked = false;
   (async () => {
