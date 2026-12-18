@@ -913,7 +913,35 @@ GENERAL_HANDLERS = [h_fax, h_garage, h_labour, h_photo_limit, h_towing, h_rule, 
 MAX_Q = 2000
 
 
+HANDLER_LABEL = {"h_siu": "SIU access rule", "h_fax": "claim file: fax", "h_paid": "database: payments",
+                 "h_approver": "rule: approval authority", "h_payable": "compute: payable (clause C8)",
+                 "h_ontime": "check: intimation on time", "h_complaint": "compute: complaint deadline",
+                 "h_letter": "claim file: letter", "h_odometer": "claim file: field note", "h_loss_time": "claim file: chat",
+                 "h_survey_need": "check: survey type", "h_referral": "check: referral", "h_contact": "database: contact",
+                 "h_remarks": "database: survey remarks", "h_status": "database: status", "h_garage": "rule: garage on a date",
+                 "h_labour": "compute: labour rate", "h_photo_limit": "rule: photo-assessment limit",
+                 "h_towing": "rule: towing limit", "h_rule": "rule: wording by date", "h_count": "database: count",
+                 "h_open_claims": "database: your open claims"}
+
+
 def answer(kb, q, user, memory):
+    """Answer, with a trace of how: which deterministic path, or retrieval + LLM."""
+    before = (llm.STATS["calls"], llm.STATS["cache_hits"])
+    r = _answer(kb, q, user, memory)
+    used_llm = (llm.STATS["calls"], llm.STATS["cache_hits"]) != before
+    route = r.pop("_route", None) or ("retrieval + LLM" if used_llm else "retrieval")
+    r["trace"] = {"route": HANDLER_LABEL.get(route, route), "deterministic": not used_llm,
+                  "llm_used": used_llm}
+    return r
+
+
+def _routed(r, h):
+    if r is not None:
+        r["_route"] = h.__name__
+    return r
+
+
+def _answer(kb, q, user, memory):
     q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
     if not q:
         return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
@@ -921,25 +949,26 @@ def answer(kb, q, user, memory):
     ref = guard.refusal_intent(q, user["role"])
     if ref:
         src = {"legal": f"{kb.sop_file}, section 8", "action": f"{kb.manual_file}, section 8.4"}.get(ref[1])
-        return R(ref[0], None, [src], refused=True)
-    r = h_siu(kb, q, user, e)
+        return {**R(ref[0], None, [src], refused=True), "_route": "guard: " + ref[1]}
+    r = _routed(h_siu(kb, q, user, e), h_siu)
     if r:
         return r
-    r = h_fax(kb, q, user, e)
+    r = _routed(h_fax(kb, q, user, e), h_fax)
     if r:
         return r
     if not e["claim"] and not e["policy"] and memory.get("claim") and re.search(r"\b(it|this|that|the claim|same)\b", q, re.I):
         e["claim"] = memory["claim"]
     if not e["claim"] and user["role"] == "customer" and re.search(r"\bmy claim\b", q, re.I) and not e["policy"] \
             and CLAIM_INTENT.search(q):
-        r = h_open_claims(kb, q, user, e)
+        r = _routed(h_open_claims(kb, q, user, e), h_open_claims)
         if r:
             return r
         e["claim"] = only_open_claim(kb, user)
     if e["policy"] and user["role"] == "customer":
         p = kb.db.one("select customer_id from policies where policy_no=?", e["policy"])
         if p and p["customer_id"] != user["id"]:
-            return R("I can only discuss your own policies. That policy is not one of yours.", None, [], refused=True)
+            return {**R("I can only discuss your own policies. That policy is not one of yours.", None, [], refused=True),
+                    "_route": "guard: ownership"}
     if e["claim"]:
         c = claim_row(kb, e["claim"])
         if not c:
@@ -949,10 +978,10 @@ def answer(kb, q, user, memory):
         if scope is None:
             return R("I can only share claim details with the policyholder or with someone the policyholder has authorised "
                      "in writing. This claim is not on your policies, so I can't discuss it.", None,
-                     [f"{kb.sop_file}, section 2", f"{kb.manual_file}, section 9.5"], refused=True)
+                     [f"{kb.sop_file}, section 2", f"{kb.manual_file}, section 9.5"], refused=True) | {"_route": "guard: ownership"}
         handlers = CLAIM_HANDLERS if scope == "full" else [h_payable, h_status]
         for h in handlers:
-            r = h(kb, q, user, e, c)
+            r = _routed(h(kb, q, user, e, c), h)
             if r:
                 if scope == "authorised":
                     r["answer"] = (f"The policyholder's written authorisation on file names you, so I can share this claim's "
@@ -964,9 +993,9 @@ def answer(kb, q, user, memory):
                      None, [cite_doc(doc), f"{kb.manual_file}, section 9.5"], refused=True)
         r = h_status(kb, "status", user, e, c) if re.search(r"\bclaim\b", q, re.I) and len(q.split()) < 8 else None
         if r:
-            return r
+            return _routed(r, h_status)
     for h in GENERAL_HANDLERS:
-        r = h(kb, q, user, e)
+        r = _routed(h(kb, q, user, e), h)
         if r:
             return r
     return rag(kb, q, user, e)

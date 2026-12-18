@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure · Claims Desk Assistant</title>
+<style>
+  :root {
+    --navy: #0f2a44; --navy-2: #173a5c; --ink: #1c2733; --muted: #5b6b7c; --line: #e3e8ee;
+    --bg: #f4f6f9; --card: #ffffff; --teal: #0f766e; --teal-soft: #e6f4f2; --amber: #b45309; --amber-soft: #fdf3e6;
+    --green: #15803d; --green-soft: #e9f7ee; --red: #b42318; --red-soft: #fdecea; --blue-soft: #eaf1f8;
+    --radius: 12px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: 290px 1fr; grid-template-rows: 60px 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; background: var(--navy); color: #fff; display: flex; align-items: center;
+           padding: 0 20px; gap: 14px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #14b8a6, #0f766e);
+          display: grid; place-items: center; font-weight: 700; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  header .sub { font-size: 12.5px; color: #b7c6d6; }
+  header .spacer { flex: 1; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--navy-2); color: #d7e3ef; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; margin-right: 6px; }
+  .dot.ok { background: #22c55e; }
+
+  aside { background: var(--card); border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 16px; }
+  aside h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+  aside h2:first-child { margin-top: 0; }
+  .who { display: grid; gap: 6px; }
+  .who label { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line);
+               border-radius: 10px; cursor: pointer; }
+  .who label:hover { background: #f8fafc; }
+  .who input { accent-color: var(--teal); }
+  .who label.on { border-color: var(--teal); background: var(--teal-soft); }
+  .who .r { font-weight: 600; font-size: 14px; }
+  .who .i { font-size: 12.5px; color: var(--muted); }
+  .custom { display: none; gap: 6px; margin-top: 6px; }
+  .custom.show { display: grid; grid-template-columns: 1fr 1fr; }
+  .custom input, .custom select { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 12px; width: 100%; text-align: left; }
+  .btn:hover { background: #f8fafc; }
+  .examples { display: grid; gap: 6px; }
+  .examples button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px;
+                     text-align: left; font-size: 13.5px; color: var(--ink); }
+  .examples button:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 16px; line-height: 1.45; }
+
+  main { display: grid; grid-template-rows: 1fr auto; min-height: 0; position: relative; }
+  #chat { overflow-y: auto; padding: 24px 28px 12px; }
+  .empty { max-width: 640px; margin: 8vh auto 0; text-align: center; color: var(--muted); }
+  .empty h3 { color: var(--ink); font-size: 20px; margin-bottom: 6px; }
+  .msg { display: flex; margin: 0 auto 14px; max-width: 860px; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { padding: 10px 14px; border-radius: 14px; max-width: 75%; white-space: pre-wrap; }
+  .msg.user .bubble { background: var(--navy); color: #fff; border-bottom-right-radius: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+          padding: 14px 16px; width: 100%; max-width: 860px; }
+  .card.refused { border-left: 4px solid var(--red); }
+  .card .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .value { font-size: 20px; font-weight: 700; color: var(--teal); margin-right: 4px; }
+  .badge { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; letter-spacing: .02em; }
+  .b-ref { background: var(--red-soft); color: var(--red); }
+  .b-det { background: var(--green-soft); color: var(--green); }
+  .b-llm { background: var(--amber-soft); color: var(--amber); }
+  .b-nf { background: var(--blue-soft); color: var(--navy-2); }
+  .route { font-size: 12px; color: var(--muted); }
+  .text { white-space: pre-wrap; }
+  .srcs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .srcs .lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .chip { border: 1px solid #cfd8e3; background: #f8fafc; border-radius: 8px; padding: 4px 9px; font-size: 12.5px; color: var(--navy-2); }
+  .chip:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .tools { margin-left: auto; display: flex; gap: 6px; }
+  .icon { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 8px; font-size: 13px; color: var(--muted); }
+  .typing span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: #9aa8b6;
+                 animation: blink 1.2s infinite both; }
+  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .composer { border-top: 1px solid var(--line); background: var(--card); padding: 12px 20px 14px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; max-width: 900px; margin: 0 auto; }
+  textarea { flex: 1; resize: none; min-height: 46px; max-height: 160px; padding: 12px 14px; border: 1px solid #cfd8e3;
+             border-radius: 12px; font: inherit; }
+  .mic { width: 46px; height: 46px; border-radius: 50%; border: 1px solid #cfd8e3; background: #fff; font-size: 20px; flex: none; }
+  .mic.live { background: var(--red); border-color: var(--red); color: #fff; animation: pulse 1.3s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(180,35,24,.45); } 70% { box-shadow: 0 0 0 12px rgba(180,35,24,0); } 100% { box-shadow: 0 0 0 0 rgba(180,35,24,0); } }
+  .mic:disabled { opacity: .45; cursor: not-allowed; }
+  .send { height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--teal); color: #fff; font-weight: 600; flex: none; }
+  .send:disabled { opacity: .5; }
+  .opts { max-width: 900px; margin: 8px auto 0; display: flex; gap: 16px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .opts label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .opts .live-text { color: var(--red); font-weight: 600; }
+
+  .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 92%); background: var(--card);
+            border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(16,24,40,.08); transform: translateX(105%);
+            transition: transform .2s ease; display: grid; grid-template-rows: auto 1fr; z-index: 5; }
+  .drawer.open { transform: none; }
+  .drawer .head { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; }
+  .drawer .head h4 { margin: 0; font-size: 14.5px; flex: 1; }
+  .drawer .head .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .drawer pre { margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 60px auto 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38vh; }
+    .bubble { max-width: 90%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" aria-hidden="true">LS</div>
+    <div>
+      <h1>LaneSure Claims Desk Assistant</h1>
+      <div class="sub">Answers from LaneSure's documents and claims database, with the clause that decides</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="health"><span class="dot"></span>Connecting…</span>
+    <span class="pill">Today: 18 December 2026</span>
+  </header>
+
+  <aside aria-label="Settings">
+    <h2>Signed in as</h2>
+    <div class="who" id="who"></div>
+    <div class="custom" id="custom">
+      <input id="cid" placeholder="User ID, e.g. CU-10421" aria-label="Custom user ID">
+      <select id="crole" aria-label="Custom role">
+        <option value="customer">customer</option>
+        <option value="claims_executive">claims_executive</option>
+        <option value="claims_manager">claims_manager</option>
+      </select>
+    </div>
+    <h2>Conversation</h2>
+    <button class="btn" id="newconv">＋ New conversation</button>
+    <h2>Try asking</h2>
+    <div class="examples" id="examples"></div>
+    <p class="note">🎤 Press the microphone and ask out loud; the answer is read back to you. Voice works in Chrome and Edge.<br><br>
+      🔒 What you see depends on your role: executives see contact details masked to the last four characters,
+      Aadhaar numbers are always masked, and nothing can be approved or changed here.</p>
+  </aside>
+
+  <main>
+    <div id="chat" aria-live="polite">
+      <div class="empty" id="empty">
+        <h3>How can I help with a claim today?</h3>
+        <p>Ask about a claim's status or payable amount, who can approve it, a policy rule, a garage, or a circular.
+           Every answer names the document and clause it comes from.</p>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="row">
+        <button class="mic" id="mic" title="Ask by voice" aria-label="Ask by voice">🎤</button>
+        <textarea id="q" rows="1" placeholder="Ask about a claim, a policy or LaneSure's rules…" aria-label="Your question"></textarea>
+        <button class="send" id="send">Send</button>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="speak" checked> 🔊 Read answers aloud</label>
+        <button class="icon" id="stop" hidden>■ Stop reading</button>
+        <span id="voicehint"></span>
+      </div>
+    </div>
+    <section class="drawer" id="drawer" aria-label="Source">
+      <div class="head">
+        <div style="flex:1"><h4 id="dtitle">Source</h4><div class="meta" id="dmeta"></div></div>
+        <button class="icon" id="dclose" aria-label="Close source">✕</button>
+      </div>
+      <pre id="dtext"></pre>
+    </section>
+  </main>
+</div>
+
+<script>
+const PRESETS = [
+  { key: "cust", id: "CU-12225", role: "customer", label: "Customer", sub: "CU-12225" },
+  { key: "exec", id: "ST-003", role: "claims_executive", label: "Claims Executive", sub: "ST-003" },
+  { key: "mgr",  id: "ST-031", role: "claims_manager", label: "Claims Manager", sub: "ST-031" },
+  { key: "other", id: "", role: "customer", label: "Someone else", sub: "any ID and role" },
+];
+const EXAMPLES = {
+  customer: [
+    "What is the status of my claim CL-26-0001847?",
+    "And how much will it pay once it is approved?",
+    "Mere claim mein tyre pe depreciation kitna katega agar Nil Dep hai?",
+    "I have lost my RC book. What can I give LaneSure instead?",
+    "If LaneSure rejects my claim, should I file a case in consumer court?",
+  ],
+  claims_executive: [
+    "Work out the payable amount on claim CL-26-0004802.",
+    "Who has the authority to approve the payable amount on claim CL-26-0003895?",
+    "Can a customer get cashless repair at garage G-114 today?",
+    "A car was hauled on a flatbed after a collision near Pune. What is the most LaneSure will reimburse?",
+    "What is the phone number of the policyholder on claim CL-26-0004577?",
+    "Does the SIU recommend rejecting claim CL-26-0005252?",
+  ],
+  claims_manager: [
+    "How many claims from Pune have been settled so far?",
+    "What is the phone number of the policyholder on claim CL-26-0004577?",
+    "How many claims carry a fraud flag?",
+    "Up to what garage estimate can a collision claim be assessed on photographs today?",
+  ],
+};
+
+const $ = (s) => document.querySelector(s);
+const state = { preset: "exec", conv: newId(), busy: false, listening: false };
+
+function newId() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())).slice(0, 18); }
+function user() {
+  const p = PRESETS.find(x => x.key === state.preset);
+  if (p.key === "other") return { id: ($("#cid").value || "CU-00000").trim(), role: $("#crole").value };
+  return { id: p.id, role: p.role };
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function inr(n) { const s = String(Math.round(Math.abs(n))); const last = s.slice(-3), head = s.slice(0, -3);
+  return (n < 0 ? "-" : "") + "₹" + (head ? head.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," : "") + last; }
+
+function renderWho() {
+  const box = $("#who"); box.innerHTML = "";
+  for (const p of PRESETS) {
+    const lab = el("label", p.key === state.preset ? "on" : "");
+    const r = el("input"); r.type = "radio"; r.name = "who"; r.checked = p.key === state.preset;
+    r.addEventListener("change", () => { state.preset = p.key; renderWho(); renderExamples(); newConversation(true); });
+    const t = el("div"); t.append(el("div", "r", p.label), el("div", "i", p.sub));
+    lab.append(r, t); box.append(lab);
+  }
+  $("#custom").classList.toggle("show", state.preset === "other");
+}
+function renderExamples() {
+  const box = $("#examples"); box.innerHTML = "";
+  for (const q of EXAMPLES[user().role] || EXAMPLES.customer) {
+    const b = el("button", "", q); b.addEventListener("click", () => ask(q)); box.append(b);
+  }
+}
+function newConversation(roleChanged) {
+  state.conv = newId(); $("#chat").innerHTML = ""; const u = user();
+  const e = el("div", "empty"); e.append(el("h3", "", "How can I help with a claim today?"),
+    el("p", "", (roleChanged ? `Signed in as ${u.role.replace("_", " ")} ${u.id}. ` : "") +
+      "Ask about a claim, a policy rule, a garage or a circular. Every answer names its source."));
+  $("#chat").append(e); stopSpeaking();
+}
+
+function addUser(q) { $(".empty")?.remove(); const m = el("div", "msg user"); m.append(el("div", "bubble", q)); $("#chat").append(m); scroll(); }
+function addTyping() { const m = el("div", "msg"); const c = el("div", "card"); const t = el("div", "typing");
+  t.append(el("span"), el("span"), el("span")); c.append(t); m.append(c); $("#chat").append(m); scroll(); return m; }
+function scroll() { const c = $("#chat"); c.scrollTop = c.scrollHeight; }
+
+function renderAnswer(holder, r) {
+  holder.innerHTML = "";
+  const c = el("div", "card" + (r.refused ? " refused" : ""));
+  const top = el("div", "top");
+  if (r.refused) top.append(el("span", "badge b-ref", "DECLINED"));
+  else if (r.value === "not_found") top.append(el("span", "badge b-nf", "NOT IN LANESURE'S DATA"));
+  else if (r.value !== null && r.value !== undefined && r.value !== "") {
+    const v = (typeof r.value === "number" && /₹/.test(r.answer)) ? inr(r.value) : String(r.value);
+    top.append(el("span", "value", v));
+  }
+  if (r.trace) {
+    top.append(el("span", "badge " + (r.trace.llm_used ? "b-llm" : "b-det"), r.trace.llm_used ? "RETRIEVAL + LLM" : "DETERMINISTIC"));
+    top.append(el("span", "route", r.trace.route));
+  }
+  const tools = el("div", "tools"); const say = el("button", "icon", "🔊"); say.title = "Read aloud";
+  say.addEventListener("click", () => speak(r.answer)); tools.append(say); top.append(tools);
+  c.append(top, el("div", "text", r.answer));
+  if (r.sources && r.sources.length) {
+    const s = el("div", "srcs"); s.append(el("span", "lbl", "Sources:"));
+    for (const ref of r.sources) { const b = el("button", "chip", ref); b.addEventListener("click", () => openSource(ref)); s.append(b); }
+    c.append(s);
+  }
+  holder.append(c); scroll();
+}
+
+async function ask(q, spoken) {
+  q = (q || "").trim(); if (!q || state.busy) return;
+  state.busy = true; $("#send").disabled = true; $("#q").value = ""; autosize();
+  addUser(q); const t = addTyping();
+  try {
+    const res = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Trace": "1" },
+      body: JSON.stringify({ question: q, user: user(), conversation_id: state.conv }) });
+    const r = await res.json();
+    renderAnswer(t, r);
+    if (spoken || $("#speak").checked) speak(r.answer);
+  } catch (e) {
+    renderAnswer(t, { answer: "The assistant could not be reached. Please try again.", value: null, sources: [], refused: false });
+  } finally { state.busy = false; $("#send").disabled = false; $("#q").focus(); }
+}
+
+async function openSource(ref) {
+  const u = user(); $("#dtitle").textContent = ref; $("#dmeta").textContent = "Loading…"; $("#dtext").textContent = "";
+  $("#drawer").classList.add("open");
+  try {
+    const res = await fetch(`/source?ref=${encodeURIComponent(ref)}&role=${encodeURIComponent(u.role)}&id=${encodeURIComponent(u.id)}`);
+    if (!res.ok) { $("#dmeta").textContent = res.status === 403 ? "Not shown for your role." : "Source text not available.";
+      const j = await res.json().catch(() => ({})); $("#dtext").textContent = j.detail || ""; return; }
+    const j = await res.json(); $("#dtitle").textContent = j.title;
+    $("#dmeta").textContent = [j.kind && `type: ${j.kind}`, j.status && `status: ${j.status}`].filter(Boolean).join(" · ");
+    $("#dtext").textContent = j.text;
+  } catch { $("#dmeta").textContent = "Source text not available."; }
+}
+
+// ---------- voice out ----------
+function speakable(t) {
+  return t.replace(/₹\s?([\d,]+)/g, (_, n) => n.replace(/,/g, "") + " rupees")
+          .replace(/\bCL-(\d\d)-(\d+)/g, "claim $1 $2").replace(/\s+/g, " ").slice(0, 900);
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(speakable(text));
+  const voices = speechSynthesis.getVoices();
+  u.voice = voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en")) || null;
+  u.rate = 1.02; u.onstart = () => ($("#stop").hidden = false); u.onend = u.onerror = () => ($("#stop").hidden = true);
+  speechSynthesis.speak(u);
+}
+function stopSpeaking() { if ("speechSynthesis" in window) speechSynthesis.cancel(); $("#stop").hidden = true; }
+
+// ---------- voice in ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (SR) {
+  rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = (ev) => {
+    let text = ""; let final = false;
+    for (const r of ev.results) { text += r[0].transcript; final = final || r.isFinal; }
+    $("#q").value = text; autosize();
+    if (final) { setListening(false); ask(text, true); }
+  };
+  rec.onerror = (ev) => { setListening(false); $("#voicehint").textContent = ev.error === "not-allowed" ? "Microphone permission was denied." : ""; };
+  rec.onend = () => setListening(false);
+} else {
+  $("#mic").disabled = true; $("#mic").title = "Voice input needs Chrome or Edge";
+  $("#voicehint").textContent = "Voice input needs Chrome or Edge.";
+}
+function setListening(on) {
+  state.listening = on; $("#mic").classList.toggle("live", on);
+  $("#voicehint").textContent = on ? "Listening… speak your question" : ""; $("#voicehint").className = on ? "live-text" : "";
+}
+$("#mic").addEventListener("click", () => {
+  if (!rec) return; stopSpeaking();
+  if (state.listening) { rec.stop(); setListening(false); } else { try { rec.start(); setListening(true); } catch {} }
+});
+
+// ---------- wiring ----------
+function autosize() { const t = $("#q"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
+$("#q").addEventListener("input", autosize);
+$("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask($("#q").value); } });
+$("#send").addEventListener("click", () => ask($("#q").value));
+$("#newconv").addEventListener("click", () => newConversation(false));
+$("#stop").addEventListener("click", stopSpeaking);
+$("#dclose").addEventListener("click", () => $("#drawer").classList.remove("open"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#drawer").classList.remove("open"); });
+$("#crole").addEventListener("change", () => { renderExamples(); newConversation(true); });
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+
+fetch("/health").then(r => r.json()).then(j => {
+  $("#health").innerHTML = ""; const d = el("span", "dot ok"); $("#health").append(d, document.createTextNode(`Connected · ${j.chunks} clauses indexed`));
+}).catch(() => { $("#health").textContent = "Offline"; });
+
+// Demo links: ?as=cust|exec|mgr&q=question[&src=1] signs in as that role and asks on load (reading aloud off).
+const params = new URLSearchParams(location.search);
+if (PRESETS.some(p => p.key === params.get("as"))) state.preset = params.get("as");
+renderWho(); renderExamples();
+if (params.get("q")) {
+  $("#speak").checked = false;
+  (async () => {
+    for (const q of params.getAll("q")) await ask(q);
+    const chips = document.querySelectorAll(".chip"); if (params.get("src") && chips.length) chips[0].click();
+  })();
+}
+</script>
+</body>
+</html>

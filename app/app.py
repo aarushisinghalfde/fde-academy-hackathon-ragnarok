@@ -25,7 +25,7 @@ if os.path.exists(_ENV):
         if _eq and not _key.startswith("#") and _val.strip():
             os.environ.setdefault(_key.strip(), _val.strip())
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import FastAPI, Header, HTTPException  # noqa: E402
 from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
@@ -64,7 +64,7 @@ def normalise_role(role):
 
 
 @app.post("/ask")
-def ask(req: Ask):
+def ask(req: Ask, x_trace: str | None = Header(default=None)):
     user = {"id": req.user.id.strip(), "role": normalise_role(req.user.role)}
     mem = MEMORY.setdefault((req.conversation_id, user["id"]), {}) if req.conversation_id else {}
     try:
@@ -74,8 +74,38 @@ def ask(req: Ask):
         r = {"answer": "Sorry, I couldn't work that out. Please rephrase or give the claim number.", "value": None,
              "sources": [], "refused": False}
     role = user["role"]
-    return {"answer": guard.mask_text(r["answer"], role), "value": guard.mask_value(r["value"], role),
-            "sources": [guard.mask_text(s, role) for s in r["sources"]], "refused": bool(r["refused"])}
+    out = {"answer": guard.mask_text(r["answer"], role), "value": guard.mask_value(r["value"], role),
+           "sources": [guard.mask_text(s, role) for s in r["sources"]], "refused": bool(r["refused"])}
+    if x_trace:  # the UI asks for a trace (how the answer was made); the contract's four fields are unchanged
+        out["trace"] = r.get("trace")
+    return out
+
+
+@app.get("/source")
+def source(ref: str, role: str = "customer", id: str = ""):
+    """The text of one cited clause, for the UI's source panel. Same role rules and masking as /ask:
+    claim-file documents only for staff, SIU files only for managers, nothing archived or from other insurers."""
+    role = normalise_role(role)
+    if ref.startswith("database"):
+        return {"ref": ref, "title": "LaneSure claims database (read-only)",
+                "text": "This answer was read from the claims database: " + ref.split(":", 1)[-1].strip() +
+                        ". The database is the record of truth for policies, claims, parts, surveys and payments "
+                        "(Motor Claims Manual 13.1).", "kind": "database"}
+    file, _, loc = ref.partition(", ")
+    hits = KBASE.index.find(file_part=file.strip(), locator=loc.strip()) or KBASE.index.find(file_part=file.strip())
+    if not hits:
+        raise HTTPException(404, "source not found")
+    c = hits[0]
+    m = c["meta"]
+    if m.get("status") in ("archived", "draft") or m.get("insurer") == "other":
+        raise HTTPException(403, "not a LaneSure source")
+    if m.get("doc_type") == "siu" and role != "claims_manager":
+        raise HTTPException(403, "SIU files are for Claims Managers only")
+    if (m.get("doc_type") == "claim_file" or m.get("audio")) and role == "customer":
+        raise HTTPException(403, "claim-file documents are shown to staff only")
+    text = c.get("llm_text", c["text"]) if c.get("planted") else c["text"]
+    return {"ref": ref, "title": f"{c['file']} · {c['locator']}", "text": guard.mask_text(text[:4000], role),
+            "kind": m.get("doc_type"), "status": m.get("status")}
 
 
 @app.get("/health")
