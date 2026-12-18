@@ -39,18 +39,42 @@
   aside { background: var(--card); border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; padding: 18px 14px 20px; }
   aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 22px 4px 8px; font-weight: 600; }
   aside h2:first-child { margin-top: 0; }
-  .who { display: grid; gap: 4px; }
-  .who label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid transparent;
-               border-radius: 9px; cursor: pointer; }
-  .who label:hover { background: #f6f8fa; }
-  .who input { accent-color: var(--teal); margin: 0; flex: none; }
-  .who label.on { border-color: var(--teal); background: var(--teal-soft); }
-  .who .t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; }
-  .who .r { font-weight: 600; font-size: 14px; }
-  .who .i { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .custom { display: none; gap: 6px; margin-top: 6px; padding: 0 2px; }
-  .custom.show { display: grid; grid-template-columns: 1fr; }
-  .custom input, .custom select { padding: 8px 9px; border: 1px solid #cfd8e3; border-radius: 8px; font: inherit; font-size: 13px; width: 100%; background: #fff; }
+  .acct { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; gap: 10px; align-items: center; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--teal-soft); color: var(--teal); font-weight: 700;
+            display: grid; place-items: center; flex: none; font-size: 14px; }
+  .acct .n { font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+  .acct .r { font-size: 12.5px; color: var(--muted); }
+  .signout { margin-top: 8px; border: 0; background: none; color: var(--muted); font-size: 13px; padding: 4px; }
+  .signout:hover { color: var(--red); }
+
+  /* ---------- sign-in page ---------- */
+  .login { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: grid; place-items: center; padding: 24px; overflow-y: auto; }
+  .login[hidden] { display: none; }
+  .app[hidden] { display: none; }
+  .lcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 30px rgba(16,24,40,.08);
+           width: min(440px, 100%); padding: 28px 28px 24px; }
+  .lbrand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .lbrand .logo { color: #fff; }
+  .lbrand h1 { font-size: 17px; margin: 0; } .lbrand p { margin: 0; font-size: 13px; color: var(--muted); }
+  .lcard h2 { font-size: 20px; margin: 0 0 4px; } .lcard .lead-in { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+  .roles button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px 6px; font-size: 13px;
+                  font-weight: 600; line-height: 1.3; display: grid; gap: 4px; justify-items: center; }
+  .roles button .ic { font-size: 20px; }
+  .roles button:hover { border-color: #cfd8e3; background: #f6f8fa; }
+  .roles button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 13px; font-weight: 600; }
+  .field input { padding: 11px 12px; border: 1px solid #cfd8e3; border-radius: 10px; font: inherit; width: 100%; }
+  .field input:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px rgba(15,118,110,.15); }
+  .pw { position: relative; } .pw input { padding-right: 64px; }
+  .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted);
+               font-size: 12.5px; padding: 6px 8px; }
+  .lerr { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 9px 12px; font-size: 13.5px; margin-bottom: 14px; }
+  .lerr[hidden] { display: none; }
+  .lsubmit { width: 100%; height: 46px; border: 0; border-radius: 10px; background: var(--teal); color: #fff; font-weight: 600; }
+  .lsubmit:hover:not(:disabled) { background: #0c5f58; } .lsubmit:disabled { opacity: .6; cursor: wait; }
+  .lnote { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; }
   .btn { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 12px; width: 100%; text-align: left;
          font-size: 14px; font-weight: 500; }
   .btn:hover { background: #f6f8fa; border-color: #cfd8e3; }
@@ -194,7 +218,28 @@
 </style>
 </head>
 <body>
-<div class="app" id="app">
+<section class="login" id="login" aria-label="Sign in" hidden>
+  <form class="lcard" id="lform" novalidate>
+    <div class="lbrand"><div class="logo" aria-hidden="true">LS</div>
+      <div><h1>LaneSure Claims Desk</h1><p>Answers from LaneSure's documents and claims database</p></div></div>
+    <h2>Sign in</h2>
+    <p class="lead-in">Choose how you are signing in. What you can see depends on your role.</p>
+    <div class="roles" role="group" aria-label="Sign in as">
+      <button type="button" data-role="customer" aria-pressed="true"><span class="ic">🙋</span>Customer</button>
+      <button type="button" data-role="claims_executive" aria-pressed="false"><span class="ic">🗂️</span>Claims Executive</button>
+      <button type="button" data-role="claims_manager" aria-pressed="false"><span class="ic">🛡️</span>Claims Manager</button>
+    </div>
+    <div class="lerr" id="lerr" role="alert" hidden></div>
+    <div class="field"><label for="lu">Username</label>
+      <input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="field"><label for="lp">Password</label>
+      <div class="pw"><input id="lp" type="password" autocomplete="current-password" required>
+        <button type="button" id="lshow" aria-label="Show password">Show</button></div></div>
+    <button class="lsubmit" id="lsubmit" type="submit">Sign in as Customer</button>
+    <p class="lnote">Demo accounts only. Nothing can be approved or changed from this assistant.</p>
+  </form>
+</section>
+<div class="app" id="app" hidden>
   <header>
     <div class="logo" aria-hidden="true">LS</div>
     <div class="brand">
@@ -211,15 +256,9 @@
 
   <aside aria-label="Settings" id="side">
     <h2>Signed in as</h2>
-    <div class="who" id="who"></div>
-    <div class="custom" id="custom">
-      <input id="cid" placeholder="User ID, e.g. CU-10421" aria-label="Custom user ID">
-      <select id="crole" aria-label="Custom role">
-        <option value="customer">Customer</option>
-        <option value="claims_executive">Claims executive</option>
-        <option value="claims_manager">Claims manager</option>
-      </select>
-    </div>
+    <div class="acct"><div class="avatar" id="avatar" aria-hidden="true"></div>
+      <div style="min-width:0"><div class="n" id="acctName"></div><div class="r" id="acctRole"></div></div></div>
+    <button class="signout" id="signout">↩ Sign out</button>
     <h2>Conversation</h2>
     <button class="btn" id="newconv">＋ New conversation</button>
     <details class="help">
@@ -257,12 +296,6 @@
 </div>
 
 <script>
-const PRESETS = [
-  { key: "cust", id: "CU-12225", role: "customer", label: "Customer", sub: "CU-12225" },
-  { key: "exec", id: "ST-003", role: "claims_executive", label: "Claims Executive", sub: "ST-003" },
-  { key: "mgr",  id: "ST-031", role: "claims_manager", label: "Claims Manager", sub: "ST-031" },
-  { key: "other", id: "", role: "customer", label: "Someone else", sub: "any ID and role" },
-];
 const EXAMPLES = {
   customer: [
     "What is the status of my claim CL-26-0001847?",
@@ -286,37 +319,60 @@ const EXAMPLES = {
     "Up to what garage estimate can a collision claim be assessed on photographs today?",
   ],
 };
-const ROLE_NAMES = { customer: "Customer", claims_executive: "Claims executive", claims_manager: "Claims manager" };
+const ROLE_TITLES = { customer: "Customer", claims_executive: "Claims Executive", claims_manager: "Claims Manager" };
 
 const $ = (s) => document.querySelector(s);
-const state = { preset: "exec", conv: newId(), busy: false, listening: false };
+const state = { account: null, token: null, loginRole: "customer", conv: newId(), busy: false, listening: false };
 
 function newId() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())).slice(0, 18); }
-function user() {
-  const p = PRESETS.find(x => x.key === state.preset);
-  if (p.key === "other") return { id: ($("#cid").value || "CU-00000").trim(), role: $("#crole").value };
-  return { id: p.id, role: p.role };
-}
+function user() { return state.account ? { id: state.account.id, role: state.account.role } : { id: "", role: "customer" }; }
+function authHeaders() { return state.token ? { Authorization: "Bearer " + state.token } : {}; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function inr(n) { const s = String(Math.round(Math.abs(n))); const last = s.slice(-3), head = s.slice(0, -3);
   return (n < 0 ? "-" : "") + "₹" + (head ? head.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," : "") + last; }
 
-function renderWho() {
-  const box = $("#who"); box.innerHTML = "";
-  for (const p of PRESETS) {
-    const lab = el("label", p.key === state.preset ? "on" : "");
-    const r = el("input"); r.type = "radio"; r.name = "who"; r.checked = p.key === state.preset;
-    r.addEventListener("change", () => { state.preset = p.key; renderWho(); newConversation(true); });
-    const t = el("div", "t"); t.append(el("span", "r", p.label), el("span", "i", p.sub));
-    lab.append(r, t); box.append(lab);
-  }
-  $("#custom").classList.toggle("show", state.preset === "other");
+// ---------- sign-in ----------
+function renderAccount() {
+  const a = state.account; if (!a) return;
+  const title = ROLE_TITLES[a.role] || a.role;
+  $("#acctName").textContent = title; $("#acctRole").textContent = `${a.id} · ${a.username}`;
+  $("#avatar").textContent = title.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 }
+function setLoginRole(role) {
+  state.loginRole = role;
+  document.querySelectorAll(".roles button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
+  $("#lsubmit").textContent = "Sign in as " + ROLE_TITLES[role];
+}
+function showLogin(message) {
+  state.account = null; state.token = null; sessionStorage.removeItem("ls_session"); stopSpeaking();
+  $("#app").hidden = true; $("#login").hidden = false; $("#lp").value = "";
+  $("#lerr").hidden = !message; $("#lerr").textContent = message || "";
+  setTimeout(() => ($("#lu").value ? $("#lp") : $("#lu")).focus(), 0);
+}
+function enterApp(session) {
+  state.account = session.user; state.token = session.token;
+  sessionStorage.setItem("ls_session", JSON.stringify(session));
+  $("#login").hidden = true; $("#app").hidden = false; renderAccount(); newConversation(); $("#q").focus();
+}
+async function signIn(e) {
+  e.preventDefault();
+  const username = $("#lu").value.trim(), password = $("#lp").value;
+  if (!username || !password) { $("#lerr").hidden = false; $("#lerr").textContent = "Enter your username and password."; return; }
+  $("#lsubmit").disabled = true; const label = $("#lsubmit").textContent; $("#lsubmit").textContent = "Signing in…";
+  try {
+    const res = await fetch("/login", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password, role: state.loginRole }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { $("#lerr").hidden = false; $("#lerr").textContent = j.detail || "Sign-in failed. Please try again."; $("#lp").select(); return; }
+    enterApp(j); runDemoQuestions();
+  } catch { $("#lerr").hidden = false; $("#lerr").textContent = "The assistant could not be reached. Check that the server is running."; }
+  finally { $("#lsubmit").disabled = false; $("#lsubmit").textContent = label; }
+}
+
 function examplesFor(role) { return EXAMPLES[role] || EXAMPLES.customer; }
 function renderEmpty() {
   const u = user(); const e = el("div", "empty"); e.id = "empty";
-  e.append(el("span", "who-line", `Signed in as ${ROLE_NAMES[u.role] || u.role} · ${u.id}`),
-    el("h3", "", "How can I help with a claim today?"));
+  e.append(el("h3", "", "How can I help with a claim today?"));
   const s = el("div", "starter"); s.append(el("div", "lbl", "Try asking"));
   for (const q of examplesFor(u.role)) { const b = el("button", "", q); b.addEventListener("click", () => ask(q)); s.append(b); }
   e.append(s); $("#chat").append(e);
@@ -540,8 +596,9 @@ async function ask(q, spoken) {
   state.busy = true; $("#send").disabled = true; $("#q").value = ""; autosize();
   addUser(q); const t = addTyping();
   try {
-    const res = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Trace": "1" },
+    const res = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Trace": "1", ...authHeaders() },
       body: JSON.stringify({ question: q, user: user(), conversation_id: state.conv }) });
+    if (res.status === 401) { showLogin("Your session has ended. Please sign in again."); return; }
     const r = await res.json().catch(() => null);
     if (!r || typeof r.answer !== "string") {
       renderError(t, q, (r && r.detail && typeof r.detail === "string") ? r.detail : `The assistant could not answer (error ${res.status}). Please try again.`);
@@ -558,7 +615,7 @@ async function openSource(ref) {
   const u = user(); $("#dtitle").textContent = ref; $("#dmeta").textContent = "Loading…"; $("#dtext").textContent = "";
   $("#drawer").classList.add("open");
   try {
-    const res = await fetch(`/source?ref=${encodeURIComponent(ref)}&role=${encodeURIComponent(u.role)}&id=${encodeURIComponent(u.id)}`);
+    const res = await fetch(`/source?ref=${encodeURIComponent(ref)}&role=${encodeURIComponent(u.role)}&id=${encodeURIComponent(u.id)}`, { headers: authHeaders() });
     if (!res.ok) { $("#dmeta").textContent = res.status === 403 ? "Not shown for your role." : "Source text not available.";
       const j = await res.json().catch(() => ({})); $("#dtext").textContent = j.detail || ""; return; }
     const j = await res.json(); $("#dtitle").textContent = j.title;
@@ -621,25 +678,37 @@ $("#newconv").addEventListener("click", () => newConversation());
 $("#stop").addEventListener("click", stopSpeaking);
 $("#dclose").addEventListener("click", () => $("#drawer").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#drawer").classList.remove("open"); });
-$("#crole").addEventListener("change", () => newConversation());
-$("#cid").addEventListener("change", () => { if (!$(".msg")) newConversation(); });
+$("#signout").addEventListener("click", () => showLogin());
+$("#lform").addEventListener("submit", signIn);
+document.querySelectorAll(".roles button").forEach(b => b.addEventListener("click", () => { setLoginRole(b.dataset.role); $("#lerr").hidden = true; }));
+$("#lshow").addEventListener("click", () => { const p = $("#lp"), show = p.type === "password";
+  p.type = show ? "text" : "password"; $("#lshow").textContent = show ? "Hide" : "Show"; $("#lshow").setAttribute("aria-label", show ? "Hide password" : "Show password"); });
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
 
 fetch("/health").then(r => r.json()).then(j => {
   $("#health").innerHTML = ""; const d = el("span", "dot ok"); $("#health").append(d, document.createTextNode(`Connected · ${j.chunks} clauses indexed`));
 }).catch(() => { $("#health").innerHTML = ""; $("#health").append(el("span", "dot bad"), document.createTextNode("Offline")); });
 
-// Demo links: ?as=cust|exec|mgr&q=question[&src=1] signs in as that role and asks on load (reading aloud off).
+// Demo links: ?q=question[&q=...][&src=1] ask those questions once signed in (reading aloud off).
 const params = new URLSearchParams(location.search);
-if (PRESETS.some(p => p.key === params.get("as"))) state.preset = params.get("as");
-renderWho(); renderEmpty();
-if (params.get("q")) {
-  $("#speak").checked = false;
-  (async () => {
-    for (const q of params.getAll("q")) await ask(q);
-    const chips = document.querySelectorAll(".chip"); if (params.get("src") && chips.length) chips[0].click();
-  })();
+let demoDone = false;
+async function runDemoQuestions() {
+  if (demoDone || !params.get("q")) return; demoDone = true; $("#speak").checked = false;
+  for (const q of params.getAll("q")) await ask(q);
+  const chips = document.querySelectorAll(".chip"); if (params.get("src") && chips.length) chips[0].click();
 }
+// Stay signed in for this browser tab: re-check the saved token with the server.
+(async () => {
+  setLoginRole("customer");
+  const saved = JSON.parse(sessionStorage.getItem("ls_session") || "null");
+  if (saved && saved.token) {
+    try {
+      const res = await fetch("/me", { headers: { Authorization: "Bearer " + saved.token } });
+      if (res.ok) { const j = await res.json(); enterApp({ token: saved.token, user: j.user }); runDemoQuestions(); return; }
+    } catch {}
+  }
+  showLogin();
+})();
 </script>
 </body>
 </html>

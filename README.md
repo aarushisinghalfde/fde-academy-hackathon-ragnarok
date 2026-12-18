@@ -50,6 +50,11 @@ cp app/.env.example app/.env        # then paste your keys into app/.env
 python app/app.py                   # serves http://localhost:8000/ask
 ```
 
+The web page at http://localhost:8000 asks you to sign in as a Customer, Claims Executive or Claims Manager. Demo
+accounts are in `app/users.json` (hashed passwords only). Run `python tools/add_user.py seed-demo` to create them with
+fresh passwords in `app/demo_logins.txt` (git-ignored), or `python tools/add_user.py add <username> <role> <user ID>`
+to add your own. `POST /ask` still works without signing in, exactly as in `hackathon/API.md`.
+
 [Change these lines if your start command is different. The judges run exactly what is written here.]
 
 ## Results

@@ -22,6 +22,23 @@ Copy this block once per decision.
 - **Revisit when:** we need traces in our own cloud (switch to OTel export), or sampling is needed at volume
   (`LANGSMITH_SAMPLING_RATE`).
 
+## Decision: Role-based sign-in for the web page, without changing the /ask contract
+- **Context:** the page let anyone pick any role and ID from a list, so a customer could read as a Claims Manager.
+  We wanted a sign-in step per role, but the judges' runner calls `/ask` with the user in the body and no login.
+- **Options:** (1) make `/ask` require a token: breaks the contract and the scorer; (2) an identity provider
+  (OAuth/SSO): far too heavy for a demo; (3) a local accounts file with hashed passwords plus a signed token that
+  only the page sends.
+- **Chosen because:** (3) gives the page real per-role sign-in and keeps the contract. Score unchanged (107/110).
+- **How:** `app/users.json` holds username, role, LaneSure ID and a salted PBKDF2-SHA256 hash (200k rounds); no plain
+  passwords. `POST /login` checks username + password + the role picked on the page and returns an HMAC-signed token
+  (12 h, key `AUTH_SECRET` in `app/.env`). When `/ask` or `/source` gets a valid token, the token's role and ID win
+  over the body, so a signed-in customer cannot ask as a manager. No token: unchanged behaviour. A bad or expired
+  token: 401, and the page returns to sign-in. Accounts: `python tools/add_user.py add|remove|list|seed-demo`;
+  `seed-demo` writes plain demo passwords to the git-ignored `app/demo_logins.txt`.
+- **Trade-off:** `/ask` itself stays open (the contract requires it), so this guards the page, not the API. No
+  lockout, password reset or user admin screen; a server restart without `AUTH_SECRET` signs everyone out.
+- **Revisit when:** the assistant is exposed beyond the demo: then put `/ask` behind the token too, or a real IdP.
+
 ## Decision 1: <one sentence>
 - **Context:** what forced the choice.
 - **Options:** the two or three you considered.
