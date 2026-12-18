@@ -45,6 +45,11 @@ Scenario date is **18 December 2026** ("today").
 - Next: LLM key → re-score; voice page `app/static/index.html` (D9); Dockerfile needs `poppler-utils`; deploy to
   Cloud Run (asia-south1); fill README, PRD, DECISIONS, EVALUATION (retrieval recall@5 test set in `eval/`).
 
+## Before every deploy
+- Start the app in a FRESH venv that installs only `app/requirements.txt` (the container installs nothing else):
+  `python3 -m venv /tmp/fresh && /tmp/fresh/bin/pip install -r app/requirements.txt && PORT=8098 /tmp/fresh/bin/python app/app.py`
+  then `curl 127.0.0.1:8098/health`. A package that exists only in your own venv crashes the Cloud Run start.
+
 ## How to work
 - Run: `python app/app.py` (port 8000). Score: VS Code task "Score: run all 53 questions", or
   `python tools/runner.py --url http://127.0.0.1:8000/ask --questions scenarios/questions.jsonl --out answers.jsonl && python tools/score.py --scorecard SCORECARD.md`

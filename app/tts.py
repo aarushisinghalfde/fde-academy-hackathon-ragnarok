@@ -15,8 +15,6 @@ import re
 import threading
 import time
 
-import httpx
-
 VOICE = os.environ.get("TTS_VOICE", "en-IN-Neural2-A")
 MAX_CHARS = 600
 _lock = threading.Lock()
@@ -88,6 +86,7 @@ def allowed(text, client):
 
 
 def _access_token():
+    import httpx  # imported on use: a missing optional package must never stop the service from starting
     if _token["value"] and time.time() < _token["exp"] - 60:
         return _token["value"]
     r = httpx.get("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
@@ -106,6 +105,7 @@ def synthesize(text):
             _audio.move_to_end(key)
             return _audio[key]
     try:
+        import httpx
         token = _access_token()
         body = {"input": {"text": text}, "voice": {"languageCode": VOICE[:5], "name": VOICE},
                 "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.0, "pitch": 0.0}}
