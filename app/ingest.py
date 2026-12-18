@@ -258,7 +258,7 @@ def read_text(path):
     raw = open(path, "rb").read()
     for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
-            return raw.decode(enc)
+            return raw.decode(enc).replace("\r\n", "\n")  # same text whether the file was checked out with CRLF or LF
         except UnicodeDecodeError:
             continue
     return raw.decode("utf-8", "replace")

@@ -110,7 +110,12 @@ def source(ref: str, role: str = "customer", id: str = ""):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "chunks": len(KBASE.index.chunks)}
+    import llm
+    st = llm.status()
+    return {"ok": True, "chunks": len(KBASE.index.chunks), "planted_neutralised": len(KBASE.planted),
+            "llm": {"models": len(st["models"]), "key_present": all(st["key_present"].values()) if st["key_present"] else False,
+                    "calls": st["calls"], "cache_hits": st["cache_hits"], "failed": st["failed"],
+                    "last_error": st["last_error"]}}
 
 
 @app.get("/", response_class=HTMLResponse)

@@ -771,6 +771,20 @@ def h_rule(kb, q, user, e):
                      f"(clause A1/A2), and its clause F1 requires an own-damage claim to be intimated within {w.intimation} of "
                      f"the loss. A later intimation is referred to a Claims Manager, who may accept a reasonable delay.",
                      w.intimation, [f"{w.file}, clause F1", f"{w.file}, clause A2"] + (["database: policies"] if pol else []))
+    # how often the desk updates a customer (SOP section 6, as issued; tracked changes are only proposals)
+    if re.search(r"\bupdate|inform|keep .* posted|contact\b", ql) and re.search(r"how often|how frequent|interval|every|how many hours", ql) \
+            and re.search(r"customer|policyholder|claimant", ql) and kb.update_interval:
+        sec = kb.sop_section(r"Update the customer")
+        txt = (f"Every {kb.update_interval}. The issued Claims Desk SOP ({sec}) says the desk updates the customer at least "
+               f"every {kb.update_interval} while a claim is open, even when nothing has changed (manual 14.3).")
+        prop = [c for c in kb.index.chunks if c["meta"].get("status") in ("proposed", "under_review")
+                and re.search(r"Update the customer at least every (?!" + re.escape(kb.update_interval) + ")", c["text"])]
+        if prop:
+            m = re.search(r"Update the customer at least every (\d+ (?:hours|days))", prop[0]["text"])
+            if m and m.group(1) != kb.update_interval:
+                txt += (f" A revised SOP under review proposes {m.group(1)} as a tracked change, but a tracked change is only a "
+                        "proposal and has no effect until accepted and reissued (manual 2.4).")
+        return R(txt, kb.update_interval, [f"{kb.sop_file}, {sec}", f"{kb.manual_file}, section 2.4"])
     # consumables payable
     if "consumable" in ql and e["amounts"]:
         w = kb.rules.wording_for(start)

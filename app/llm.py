@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.environ.get("CACHE_DIR", os.path.join(HERE, ".cache")), "llm")
 os.makedirs(CACHE, exist_ok=True)
 BUDGET_S = float(os.environ.get("LLM_BUDGET_S", "45"))  # the contract allows 60 s per answer
-STATS = {"calls": 0, "cache_hits": 0, "blocked_pii": 0, "failed": 0}
+STATS = {"calls": 0, "cache_hits": 0, "blocked_pii": 0, "failed": 0, "last_error": None}
 
 
 def prepare(system, user):
@@ -28,6 +28,13 @@ def prepare(system, user):
 
 def chain():
     return [m.split("|") for m in os.environ.get("LLM_CHAIN", "").split(",") if m.count("|") == 2]
+
+
+def status():
+    """For /health: is a model configured? Never returns a key, only whether one is present."""
+    models = chain()
+    return {"models": [m for _, m, _ in models], "key_present": {k: bool(os.environ.get(k)) for _, _, k in models},
+            **STATS}
 
 
 def available():
@@ -82,7 +89,8 @@ def complete(system, user, max_tokens=3000, json_mode=True):
                 break
             except Exception as e:
                 STATS["failed"] += 1
-                print(f"llm {model}: {type(e).__name__}: {str(e)[:100]}")
+                STATS["last_error"] = f"{model}: {type(e).__name__}: {str(e)[:160]}"
+                print(f"llm {STATS['last_error']}")
                 if "429" in str(e) and attempt == 1 and BUDGET_S - (time.time() - t0) > 10:
                     time.sleep(2)
                     continue
