@@ -15,6 +15,16 @@ import re
 
 from rank_bm25 import BM25Okapi
 
+import tracing
+
+
+def _as_doc(score, c):
+    """A retrieved chunk in the shape LangSmith shows as a document (traces only)."""
+    m = c["meta"]
+    return {"type": "Document", "page_content": c["text"][:1500],
+            "metadata": {"source": f"{c['file']}, {c['locator']}", "score": round(score, 3), "doc_type": m.get("doc_type"),
+                         "status": m.get("status"), "authority": m.get("authority")}}
+
 SYNONYMS = {
     "rc": "registration certificate", "nil dep": "nil depreciation", "zero dep": "nil depreciation",
     "zd": "nil depreciation", "towing": "towing tow towed", "flatbed": "towing tow flatbed", "hauled": "towing",
@@ -126,6 +136,11 @@ class Index:
             return True
         return m.get("authority", 5) > 0 and m.get("status") not in ("proposed", "draft", "archived", "under_review")
 
+    @tracing.traceable(name="bm25.search", run_type="retriever",
+                       process_inputs=lambda d: {"query": d["query"], "role": d["role"], "k": d.get("k", 5),
+                                                 "include_excluded": d.get("include_excluded", False),
+                                                 "doc_types": d.get("doc_types")},
+                       process_outputs=lambda o: {"documents": [_as_doc(s, c) for s, c in o]})
     def search(self, query, role, k=5, include_excluded=False, doc_types=None):
         scores = self.bm25.get_scores(tokenize(query))
         ranked = []

@@ -8,6 +8,7 @@ Pipeline: entities -> guard (refusals, ownership, restricted files) -> determini
 (amounts, dates, limits computed in Python from the documents) or retrieval + LLM for document questions -> output
 guard (masking by role, planted text removed). See answer.py, kb.py and DECISIONS.md.
 """
+import contextlib
 import os
 import re
 import sys
@@ -17,19 +18,21 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-# Read app/.env if it exists. A variable already set in the environment wins, so the hidden test's DATA_DIR applies.
-_ENV = os.path.join(HERE, ".env")
-if os.path.exists(_ENV):
-    for _line in open(_ENV, encoding="utf-8-sig"):
-        _key, _eq, _val = _line.strip().partition("=")
-        if _eq and not _key.startswith("#") and _val.strip():
-            os.environ.setdefault(_key.strip(), _val.strip())
+# Read app/.env, then the repo-root .env, if they exist. A variable already set in the environment wins, so the
+# hidden test's DATA_DIR applies; app/.env wins over the root file.
+for _env in (os.path.join(HERE, ".env"), os.path.join(HERE, "..", ".env")):
+    if os.path.isfile(_env):
+        for _line in open(_env, encoding="utf-8-sig"):
+            _key, _eq, _val = _line.strip().partition("=")
+            if _eq and not _key.startswith("#") and _val.strip():
+                os.environ.setdefault(_key.strip(), _val.strip())
 
 from fastapi import FastAPI, Header, HTTPException  # noqa: E402
 from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 import guard  # noqa: E402
+import tracing  # noqa: E402  (before answer: it switches the SDK's global tracing off)
 from answer import answer  # noqa: E402
 from kb import KB  # noqa: E402
 
@@ -39,7 +42,14 @@ KBASE = KB(DATA_DIR)
 print(f"knowledge base ready: {len(KBASE.docs)} pages, {len(KBASE.index.chunks)} chunks, {time.time() - t0:.1f}s")
 MEMORY = {}  # conversation_id -> {"claim": ...}
 
-app = FastAPI(title="LaneSure claims-desk assistant")
+
+@contextlib.asynccontextmanager
+async def lifespan(_app):
+    yield
+    tracing.flush()  # send traces still queued before the process exits
+
+
+app = FastAPI(title="LaneSure claims-desk assistant", lifespan=lifespan)
 
 
 class User(BaseModel):
@@ -66,19 +76,38 @@ def normalise_role(role):
 @app.post("/ask")
 def ask(req: Ask, x_trace: str | None = Header(default=None)):
     user = {"id": req.user.id.strip(), "role": normalise_role(req.user.role)}
-    mem = MEMORY.setdefault((req.conversation_id, user["id"]), {}) if req.conversation_id else {}
+    with tracing.request_context():  # one LangSmith trace per request when LANGSMITH_TRACING=true
+        return _ask(req.question, user, req.conversation_id, bool(x_trace))
+
+
+@tracing.traceable(name="ask", run_type="chain")
+def _ask(question, user, conversation_id, want_trace):
+    # conversation_id groups follow-ups into one LangSmith thread
+    tracing.annotate(metadata={"conversation_id": conversation_id, "user_id": user["id"], "role": user["role"]},
+                     tags=[f"role:{user['role']}"])
+    mem = MEMORY.setdefault((conversation_id, user["id"]), {}) if conversation_id else {}
     try:
-        r = answer(KBASE, req.question, user, mem)
-    except Exception:
+        r = answer(KBASE, question, user, mem)
+    except Exception as e:
         traceback.print_exc()
+        tracing.annotate(metadata={"error": type(e).__name__}, tags=["error"])
         r = {"answer": "Sorry, I couldn't work that out. Please rephrase or give the claim number.", "value": None,
              "sources": [], "refused": False}
-    role = user["role"]
-    out = {"answer": guard.mask_text(r["answer"], role), "value": guard.mask_value(r["value"], role),
-           "sources": [guard.mask_text(s, role) for s in r["sources"]], "refused": bool(r["refused"])}
-    if x_trace:  # the UI asks for a trace (how the answer was made); the contract's four fields are unchanged
-        out["trace"] = r.get("trace")
+    t = r.get("trace") or {}
+    tracing.annotate(metadata={k: t[k] for k in ("route", "deterministic", "llm_used") if k in t} |
+                     {"refused": bool(r["refused"])},
+                     tags=[f"route:{t['route']}"] if t.get("route") else None)
+    out = output_guard(r, user["role"])
+    if want_trace:  # the UI asks for a trace (how the answer was made); the contract's four fields are unchanged
+        out["trace"] = dict(t, run_id=tracing.current_run_id()) if t else r.get("trace")
     return out
+
+
+@tracing.traceable(name="output_guard", run_type="tool", process_inputs=lambda d: {"role": d.get("role")})
+def output_guard(r, role):
+    """Mask by role and drop planted text: the last step before anything reaches the asker."""
+    return {"answer": guard.mask_text(r["answer"], role), "value": guard.mask_value(r["value"], role),
+            "sources": [guard.mask_text(s, role) for s in r["sources"]], "refused": bool(r["refused"])}
 
 
 @app.get("/source")

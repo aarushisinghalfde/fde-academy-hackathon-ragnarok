@@ -10,6 +10,7 @@ import re
 import time
 
 import guard
+import tracing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.environ.get("CACHE_DIR", os.path.join(HERE, ".cache")), "llm")
@@ -41,11 +42,16 @@ def available():
     return any(os.environ.get(k) or k == "NONE" for _, _, k in chain())
 
 
+@tracing.traceable(name="llm.chain", run_type="chain",
+                   process_inputs=lambda d: {"system": d["system"], "user": d["user"],
+                                             "max_tokens": d.get("max_tokens", 3000), "json_mode": d.get("json_mode", True)},
+                   process_outputs=lambda o: {"text": o})
 def complete(system, user, max_tokens=3000, json_mode=True):
     """Return the model's text, or None when no model answered (or the prompt failed the PII check)."""
     prepared = prepare(system, user)
     if prepared is None:
         STATS["blocked_pii"] += 1
+        tracing.annotate(metadata={"blocked_pii": True}, tags=["blocked_pii"])
         print("llm: prompt still held personal data after masking; not sent")
         return None
     system, user = prepared
@@ -53,7 +59,11 @@ def complete(system, user, max_tokens=3000, json_mode=True):
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
         STATS["cache_hits"] += 1
-        return json.load(open(path, encoding="utf-8"))["text"]
+        cached = json.load(open(path, encoding="utf-8"))
+        tracing.annotate(metadata={"cache_hit": True, "model_used": cached.get("model")}, tags=["cache_hit"])
+        return cached["text"]
+    tracing.annotate(metadata={"cache_hit": False})
+    attempts = []
     from openai import OpenAI
     t0 = time.time()
     for base_url, model, key_env in chain():
@@ -66,7 +76,8 @@ def complete(system, user, max_tokens=3000, json_mode=True):
         for attempt in (1, 2):
             try:
                 STATS["calls"] += 1
-                client = OpenAI(base_url=base_url, api_key=k or "none", timeout=min(25, left), max_retries=0)
+                attempts.append(model)
+                client = tracing.wrap_openai(OpenAI(base_url=base_url, api_key=k or "none", timeout=min(25, left), max_retries=0))
                 kw = {"response_format": {"type": "json_object"}} if json_mode else {}
                 if "openrouter" in base_url:
                     kw["extra_body"] = {"reasoning": {"effort": "low"}}  # reasoning tokens must not eat the answer
@@ -81,6 +92,7 @@ def complete(system, user, max_tokens=3000, json_mode=True):
                 text = out.choices[0].message.content or ""
                 if text.strip() and (not json_mode or parse_json(text) is not None):
                     json.dump({"model": model, "text": text}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+                    tracing.annotate(metadata={"model_used": model, "attempts": attempts})
                     return text
                 STATS["failed"] += 1
                 print(f"llm {model}: empty or incomplete reply ({len(text)} chars)")
@@ -95,6 +107,7 @@ def complete(system, user, max_tokens=3000, json_mode=True):
                     time.sleep(2)
                     continue
                 break
+    tracing.annotate(metadata={"model_used": None, "attempts": attempts}, tags=["no_model_answered"])
     return None
 
 

@@ -32,7 +32,11 @@ Scenario date is **18 December 2026** ("today").
   (BM25 + cross-reference/endorsement/definition expansion + LLM picks answer and deciding clause).
 - `app/guard.py` — refusal intents, masking by role (Aadhaar last 4 for everyone), planted-text block.
 - `app/llm.py` — LLM_CHAIN fallback across providers, disk cache in `app/.cache/llm/`.
-- `app/app.py` — FastAPI `/ask`, per-conversation memory (follow-ups), output guard.
+- `app/app.py` — FastAPI `/ask`, per-conversation memory (follow-ups), output guard. Loads `app/.env`, then root `.env`.
+- `app/tracing.py` — LangSmith tracing, one trace per `/ask` (`LANGSMITH_TRACING=true` + key). Request-scoped only;
+  every span is masked with `guard.mask_for_model` before upload. No-op when off. Spans: ask, entities, guard.refusal,
+  access_check, dispatch:<group>, calc_payable, sql, bm25.search (retriever), rag, llm.chain, llm, grounded_check,
+  output_guard. Any new helper that takes `kb`/`db`/`self` needs `process_inputs`, or the whole KB gets serialised.
 
 ## Status / hand-off (update as you go)
 - Score: **103/110** with OpenRouter free models (90/110 with no LLM at all). LLM used on 8 of 53 questions.
