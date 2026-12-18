@@ -35,8 +35,8 @@ Scenario date is **18 December 2026** ("today").
 - `app/app.py` — FastAPI `/ask`, per-conversation memory (follow-ups), output guard.
 
 ## Status / hand-off (update as you go)
-- Score without any LLM key: **90/110** (run `python tools/local_run.py` or the scorer task).
-- Still failing: A4, D3, F1, F2, F4 (need an LLM key in `app/.env` → `rag()`), E5 (needs `GROQ_API_KEY` to transcribe
+- Score: **103/110** with OpenRouter free models (90/110 with no LLM at all). LLM used on 8 of 53 questions.
+- Still failing: E5 (needs `GROQ_API_KEY` to transcribe
   `19_Helpline_Recordings/*.wav`), E7a (needs `SIU_PDF_PASSWORD` in `app/.env`; the team decides whether to set it).
 - Next: LLM key → re-score; voice page `app/static/index.html` (D9); Dockerfile needs `poppler-utils`; deploy to
   Cloud Run (asia-south1); fill README, PRD, DECISIONS, EVALUATION (retrieval recall@5 test set in `eval/`).

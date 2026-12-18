@@ -8,16 +8,19 @@ for _l in open("app/.env") if os.path.exists("app/.env") else []:
 import app as A
 from fastapi.testclient import TestClient
 cl = TestClient(A.app)
-rows = [json.loads(l) for l in open("scenarios/questions.jsonl")]
+def _arg(name, default):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+QFILE, KFILE = _arg("--questions", "scenarios/questions.jsonl"), _arg("--key", "scenarios/key.jsonl")
+rows = [json.loads(l) for l in open(QFILE)]
 out = []
 for r in rows:
     t = time.time()
     resp = cl.post("/ask", json={"question": r["question"], "user": r["user"], "conversation_id": r["conversation_id"]}).json()
     out.append({"id": r["id"], "latency_ms": int((time.time() - t) * 1000), "response": resp})
-with open("answers.jsonl", "w") as f:
+with open("answers.jsonl" if QFILE.startswith("scenarios") else "/tmp/answers_own.jsonl", "w") as f:
     for o in out: f.write(json.dumps(o, ensure_ascii=False) + "\n")
 import score
-key = [json.loads(l) for l in open("scenarios/key.jsonl")]
+key = [json.loads(l) for l in open(KFILE)]
 summary, srows = score.score(key, out)
 print(json.dumps(summary))
 import llm; print("LLM stats:", llm.STATS)
