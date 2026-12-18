@@ -22,6 +22,22 @@ Copy this block once per decision.
 - **Revisit when:** we need traces in our own cloud (switch to OTel export), or sampling is needed at volume
   (`LANGSMITH_SAMPLING_RATE`).
 
+## Decision: Full-depth traces: a span per handler and lookup, and the whole LLM prompt
+- **Context:** traces showed the route but not the reasoning behind it. A deterministic answer showed its SQL but
+  not which handler ran it or which document facts it used. The LLM prompt was cut at 2,000 chars, so about 60% of
+  the sources the model saw were missing.
+- **Options:** (1) keep `dispatch:<group>` spans only; (2) one span per handler tried, plus spans on the knowledge-base
+  and rule lookups, and a raised string limit.
+- **Chosen because:** (2) turns any trace into an audit trail: each handler tried (answered / passed), then
+  `kb.garage_status`, `kb.schedule_for`, `rules.wording_for`, `kb.docs_for_claim`, `approval_rule`, `photo_limit`
+  and so on, plus `rag.context` (every `[S<n>]` source, and why it was included or dropped) and `rag.read_model_answer`.
+  Follow-ups show `claim_from_memory` on the root. All 53 answers are byte-identical with these spans added.
+- **How:** `tracing.step()` drops the knowledge base, rule set and database from span inputs, and reduces objects
+  to a label. `MAX_STR` is 30,000 (`LANGSMITH_MAX_STR`). Masking still applies to every string.
+- **Trade-off:** more spans per trace (about 18 for a payable answer, about 40 for a RAG answer) and longer
+  third-party payloads (still masked). This replaces the earlier "no span per handler" choice.
+- **Revisit when:** trace volume or cost matters: sample, or lower `LANGSMITH_MAX_STR`.
+
 ## Decision 1: <one sentence>
 - **Context:** what forced the choice.
 - **Options:** the two or three you considered.
