@@ -77,6 +77,8 @@ def complete(system, user, max_tokens=3000, json_mode=True):
                     return text
                 STATS["failed"] += 1
                 print(f"llm {model}: empty or incomplete reply ({len(text)} chars)")
+                if attempt == 1 and BUDGET_S - (time.time() - t0) > 15:
+                    continue  # free providers sometimes return an empty body; one retry of the same model
                 break
             except Exception as e:
                 STATS["failed"] += 1
