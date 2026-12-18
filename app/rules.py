@@ -106,6 +106,7 @@ class Rules:
         mm = re.search(r"not more than (\d+) years old on the policy start date", at)
         self.zd_max_age_years = int(mm[1]) if mm else 5
 
+    @tracing.step("rules.wording_for", outputs=lambda w: {"wording": getattr(w, "file", None), "version": getattr(w, "version", None)})
     def wording_for(self, start):
         """Clause A1 of each wording: the latest wording whose start is on or before the policy start."""
         best = None

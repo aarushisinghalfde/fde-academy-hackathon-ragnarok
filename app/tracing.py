@@ -20,7 +20,9 @@ import os
 
 import guard
 
-MAX_STR = 2000
+# Long enough for a whole LLM prompt (question + 14 sources of up to 1,200 chars), so the trace shows exactly what
+# the model was sent. Masking still applies to every string.
+MAX_STR = int(os.environ.get("LANGSMITH_MAX_STR") or 30000)
 PROJECT = os.environ.get("LANGSMITH_PROJECT") or "ragnarok-claims-desk"
 _WANTED = (os.environ.get("LANGSMITH_TRACING") or os.environ.get("LANGCHAIN_TRACING_V2") or "").strip().lower() \
     in ("1", "true", "yes")
@@ -93,6 +95,36 @@ def traceable(name=None, run_type="chain", process_inputs=None, process_outputs=
     if process_outputs:
         kw["process_outputs"] = process_outputs
     return langsmith.traceable(**kw)
+
+
+_HEAVY = ("self", "kb", "rules", "db")  # the knowledge base, rule set and database: never serialised into a span
+
+
+def light(v, depth=0):
+    """A trace-friendly copy: plain data kept, objects reduced to a label (e.g. a Wording to its file name)."""
+    if isinstance(v, (str, int, float, bool)) or v is None or hasattr(v, "isoformat"):
+        return v
+    if depth > 4:
+        return f"<{type(v).__name__}>"
+    if isinstance(v, dict):
+        return {k: light(x, depth + 1) for k, x in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [light(x, depth + 1) for x in v]
+    label = getattr(v, "file", None) or getattr(v, "name", None)
+    return f"<{type(v).__name__} {label}>" if label else f"<{type(v).__name__}>"
+
+
+def step(name=None, run_type="tool", outputs=None):
+    """Decorator for one step inside a request (a handler, a lookup, a rule): its arguments minus the heavy
+    objects, and its result (or outputs(result) when given) as plain data."""
+    def pin(d):
+        return {k: light(v) for k, v in d.items() if k not in _HEAVY}
+
+    def pout(o):
+        o = outputs(o) if outputs else o
+        return light(o) if isinstance(o, dict) else {"output": light(o)}
+
+    return traceable(name=name, run_type=run_type, process_inputs=pin, process_outputs=pout)
 
 
 @contextlib.contextmanager

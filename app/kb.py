@@ -16,6 +16,7 @@ import re
 from datetime import date
 
 import guard
+import tracing
 from db import DB
 from index import Index, parse_endorsements
 from ingest import load_documents
@@ -29,6 +30,13 @@ DATE_RE = r"(\d{1,2} [A-Z][a-z]+ \d{4})"
 
 def norm_claim(s):
     return re.sub(r"\s", "", s)
+
+
+def _docs_out(docs):
+    """Pages or chunks in the shape LangSmith shows as retrieved documents (traces only)."""
+    return {"documents": [{"type": "Document", "page_content": d["text"][:1500],
+                           "metadata": {"source": f"{d['file']}, {d['locator']}", "status": d["meta"].get("status")}}
+                          for d in docs]}
 
 
 class KB:
@@ -70,6 +78,7 @@ class KB:
         m = d["meta"]
         return m.get("authority", 5) > 0 and m.get("status") not in ("archived", "draft", "proposed", "under_review")
 
+    @tracing.step("kb.text", outputs=lambda o: {"file": o[1], "chars": len(o[0])})
     def text(self, file_part, live_only=True):
         """Whole text of the first live file whose name contains file_part, and its file name."""
         for f, pages in self.by_file.items():
@@ -77,6 +86,7 @@ class KB:
                 return "\n".join(p["text"] for p in pages), f
         return "", None
 
+    @tracing.step("kb.chunk", run_type="retriever", outputs=lambda c: _docs_out([c] if c else []))
     def chunk(self, file_part, locator):
         hits = self.index.find(file_part=file_part, locator=locator)
         return hits[0] if hits else None
@@ -126,6 +136,7 @@ class KB:
             return []
         return [c for c in self.cities if re.search(r"\b" + re.escape(c) + r"\b", d["text"])]
 
+    @tracing.step("kb.region_of")
     def region_of(self, city):
         for r, cs in self.regions.items():
             if city in cs:
@@ -144,6 +155,7 @@ class KB:
         self.update_interval = m.group(1) if m else None
         self.sop_sections = {c["locator"]: c for c in self.index.chunks if c["file"] == self.sop_file}
 
+    @tracing.step("kb.sop_section")
     def sop_section(self, pattern):
         for loc, c in self.sop_sections.items():
             if re.search(pattern, c["text"], re.I):
@@ -254,6 +266,7 @@ class KB:
                     e.update(date=right, corrected_by=f"{f}, item {n}")
         self.events.sort(key=lambda e: e["date"])
 
+    @tracing.step("kb.garage_status", outputs=lambda o: {"cashless": o[0], "changed_by_event": o[1], "register_row": o[2]})
     def garage_status(self, gid, on):
         """Cashless on a date: the register as changed by the bulletins up to that date (manual 12.1)."""
         evs = [e for e in self.events if e["garage"] == gid]
@@ -307,6 +320,7 @@ class KB:
                 w.para = self._para_with(flat, r"replace Schedule A")
                 self.addenda.append(w)
 
+    @tracing.step("kb.schedule_for", outputs=lambda o: {"schedule": getattr(o[0], "file", None), "from_addendum": o[1]})
     def schedule_for(self, start):
         """The depreciation schedule for a policy start date: the governing wording, unless an approved addendum
         replaces Schedule A for policies starting on or after its date."""
@@ -337,11 +351,13 @@ class KB:
             for no in nos:
                 self.claim_docs.setdefault(no, []).append(d)
 
+    @tracing.step("kb.docs_for_claim", run_type="retriever", outputs=_docs_out)
     def docs_for_claim(self, claim_no, kind=None):
         out = self.claim_docs.get(claim_no, [])
         if kind:
             out = [d for d in out if re.search(kind, d["rel"], re.I)]
         return out
 
+    @tracing.step("kb.find_docs", run_type="retriever", outputs=_docs_out)
     def find_docs(self, pattern):
         return [d for d in self.docs if re.search(pattern, d["rel"], re.I)]
