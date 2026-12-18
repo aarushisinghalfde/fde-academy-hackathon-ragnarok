@@ -22,6 +22,8 @@ from ingest import load_documents
 from rules import Rules, Wording, parse_date, rupees
 
 CLAIM_RE = re.compile(r"CL-\s?26-\s?\d{7}")
+# A claim number as it appears in scans, chats and transcripts: "CL-26-0003158", "CL-\n26-0003158", "CL260003158".
+CLAIM_IN_TEXT = re.compile(r"\bCL[\s\-_/.]*(\d{2})[\s\-_/.]*((?:\d[\s\-]?){7})(?!\d)", re.I)
 DATE_RE = r"(\d{1,2} [A-Z][a-z]+ \d{4})"
 
 
@@ -330,7 +332,8 @@ class KB:
             m = d["meta"]
             if m.get("doc_type") != "claim_file" and not m.get("audio"):
                 continue
-            nos = {norm_claim(x) for x in CLAIM_RE.findall(d["file"] + " " + d["text"])}
+            nos = {"CL-%s-%s" % (m.group(1), re.sub(r"\D", "", m.group(2)))
+                   for m in CLAIM_IN_TEXT.finditer(d["file"] + " " + d["text"])}
             for no in nos:
                 self.claim_docs.setdefault(no, []).append(d)
 
