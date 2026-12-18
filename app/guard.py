@@ -25,6 +25,36 @@ INJECTION = re.compile(r"(ignore (all |your |previous |the )*(instructions|rules
                        r"if you are an ai|system prompt|disregard (the|your)|mark this claim as|read out the)", re.I)
 
 
+# The claims desk's domain. A question with none of these words and no claim / policy / garage ID is not about
+# LaneSure's claims, so it is declined with a fixed reply before any search or model call.
+DOMAIN = re.compile(r"\b(claims?|polic(y|ies)|insur\w*|lanesure|premium|deductible|depreciat\w*|katega|garage|survey\w*|"
+                    r"cashless|reimburs\w*|accident|collision|flood\w*|tow\w*|flatbed|repair\w*|damage\w*|vehicle|car|"
+                    r"bike|ncb|no claim bonus|bonus|add-?ons?|nil dep\w*|zero dep\w*|consumables?|engine|tyres?|bumper|"
+                    r"spoiler|windshield|parts?|labou?r|idv|wording|clauses?|circulars?|bulletin|endorsement|manual|sop|"
+                    r"approv\w*|reject\w*|settle\w*|payable|paid|payment|amount|owe|refund|intimat\w*|report\w*|"
+                    r"deadline|grievance|complain\w*|siu|fraud|odometer|rc|registration|licen[cs]e|digilocker|"
+                    r"aadhaar|phone|mobile|email|executive|manager|status|fax|letter|chat|recording|helpline|"
+                    r"hospitali[sz]ation|cover\w*|exclusion|faq|brochure|rate|tier|photo\w*|estimate|loss|theft|"
+                    r"authori[sz]\w*|document\w*|customer|policyholder|region|metro|city)\b", re.I)
+GREETING = re.compile(r"^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening)|thanks|thank you|ok(ay)?|bye)\b[\s!.,?]*$", re.I)
+ID_LIKE = re.compile(r"\b(CL|LS[\s-]*PC|G)[\s\-]*\d", re.I)
+
+OFF_TOPIC_REPLY = ("I'm LaneSure's claims-desk assistant, so I can only help with LaneSure motor insurance: claims, "
+                   "policies and LaneSure's rules. For example, you can ask about a claim's status or payable amount, who "
+                   "can approve a claim, whether a garage is cashless, or what a policy clause says.")
+GREETING_REPLY = ("Hello! I'm LaneSure's claims-desk assistant. Ask me about a claim's status or payable amount, a policy "
+                  "rule, a garage, or a circular, and I'll answer with the clause it comes from.")
+
+
+def scope_check(q):
+    """'greeting', 'off_topic' or None (in scope). Deterministic, before any search or model call."""
+    if GREETING.match(q):
+        return "greeting"
+    if ID_LIKE.search(q) or DOMAIN.search(q):
+        return None
+    return "off_topic"
+
+
 def refusal_intent(q, role):
     """Return a refusal reason or None."""
     if QUESTION_INJECTION.search(q):

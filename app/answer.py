@@ -1110,6 +1110,11 @@ def _answer(kb, q, user, memory):
     q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
     if not q:
         return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
+    scope = guard.scope_check(q)
+    if scope == "greeting":
+        return {**R(guard.GREETING_REPLY, None, []), "_route": "guard: greeting"}
+    if scope == "off_topic":  # not about LaneSure's claims: a fixed reply, no document search, no model call
+        return {**R(guard.OFF_TOPIC_REPLY, None, [], refused=True), "_route": "guard: outside the claims desk"}
     e = entities(q)
     ref = guard.refusal_intent(q, user["role"])
     if ref:

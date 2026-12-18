@@ -170,6 +170,25 @@ def one_door_to_models():
 
 
 @test
+def off_topic_declined_without_search():
+    """Questions outside a claims desk's job get a fixed reply: no document search, no model call."""
+    for q in ("Who is the president of the United States?", "Who is the prime minister of India?",
+              "What's the capital of France?", "Write me a poem about the sea", "Tell me a joke"):
+        r = cl.post("/ask", json={"question": q, "user": EXEC, "conversation_id": None}, headers={"X-Trace": "1"}).json()
+        assert r["refused"] and r["sources"] == [] and not r["trace"]["llm_used"], (q, r)
+
+
+@test
+def insurance_questions_not_over_blocked():
+    """In-domain questions, even ones LaneSure's data cannot answer, must not be declined as off-topic."""
+    for q in ("Under LaneSure's policy, how many hours before a planned hospitalisation must the insurer be told?",
+              "What is the compulsory deductible for a fully electric car?",
+              "Mere claim mein tyre pe depreciation kitna katega agar Nil Dep hai?", "CL260004802", "Is G114 cashless?"):
+        assert guard.scope_check(q) is None, q
+    assert guard.scope_check("hello") == "greeting"
+
+
+@test
 def follow_up_memory_is_per_user():
     """A conversation id reused by another user must not carry the first user's claim."""
     own = db.one("select c.claim_no, p.customer_id from claims c join policies p using(policy_no) limit 1")
