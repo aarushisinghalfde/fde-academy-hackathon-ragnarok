@@ -260,8 +260,9 @@ function renderAnswer(holder, r) {
     top.append(el("span", "value", v));
   }
   if (r.trace) {
-    top.append(el("span", "badge " + (r.trace.llm_used ? "b-llm" : "b-det"), r.trace.llm_used ? "RETRIEVAL + LLM" : "DETERMINISTIC"));
-    top.append(el("span", "route", r.trace.route));
+    const kind = r.trace.llm_answered ? ["b-llm", "RETRIEVAL + LLM"] : r.trace.llm_used ? ["b-nf", "RETRIEVAL ONLY"] : ["b-det", "DETERMINISTIC"];
+    top.append(el("span", "badge " + kind[0], kind[1]));
+    if (r.trace.route && r.trace.route.toLowerCase() !== kind[1].toLowerCase()) top.append(el("span", "route", r.trace.route));
   }
   const tools = el("div", "tools"); const say = el("button", "icon", "🔊"); say.title = "Read aloud";
   say.addEventListener("click", () => speak(r.answer)); tools.append(say); top.append(tools);

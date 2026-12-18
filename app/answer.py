@@ -37,14 +37,28 @@ def fmt_date(d):
 
 
 # ---------- entities ----------
+ID_SEP = r"[\s\-_/.]*"
+CLAIM_ANY = re.compile(r"\bCL" + ID_SEP + r"(\d{2})" + ID_SEP + r"((?:\d[\s\-]?){3,7})(?!\d)", re.I)
+POLICY_ANY = re.compile(r"\bLS" + ID_SEP + r"PC" + ID_SEP + r"(\d{2})" + ID_SEP + r"((?:\d[\s\-]?){3,6})(?!\d)", re.I)
+GARAGE_ANY = re.compile(r"\bG[\s\-]?(\d{3})\b", re.I)
+
+
+def canonical_ids(q):
+    """Claim, policy and garage IDs however they are typed or spoken: CL260004802, cl 26 0004802, CL-26-4802,
+    LSPC26015836, G114, 'G 114' -> CL-26-0004802, LS-PC-26-015836, G-114."""
+    digits = lambda x: int(re.sub(r"\D", "", x))
+    m = CLAIM_ANY.search(q)
+    claim = "CL-%s-%07d" % (m.group(1), digits(m.group(2))) if m else None
+    m = POLICY_ANY.search(q)
+    policy = "LS-PC-%s-%06d" % (m.group(1), digits(m.group(2))) if m else None
+    m = GARAGE_ANY.search(q)
+    garage = f"G-{m.group(1)}" if m else None
+    return claim, policy, garage
+
+
 def entities(q):
     e = {"claim": None, "policy": None, "garage": None, "dates": [], "amounts": [], "cc": None}
-    m = CLAIM_RE.search(q)
-    e["claim"] = norm_claim(m.group(0)) if m else None
-    m = re.search(r"LS-PC-\d{2}-\d{6}", q)
-    e["policy"] = m.group(0) if m else None
-    m = re.search(r"\bG-\d{3}\b", q)
-    e["garage"] = m.group(0) if m else None
+    e["claim"], e["policy"], e["garage"] = canonical_ids(q)
     for m in re.finditer(DATE_RE, q.title()):
         d = parse_date(m.group(1))
         if d:
@@ -195,6 +209,64 @@ def h_open_claims(kb, q, user, e):
     lst = ", ".join(r["claim_no"] for r in (open_ or rows))
     return R(f"Which claim do you mean? Your {'open ' if open_ else ''}claims are: {lst}. Tell me the claim number "
              "and I'll check it.", None, ["database: claims, policies", f"{kb.manual_file}, {sec}"])
+
+
+MY_CLAIMS = re.compile(r"\bmy (claims?|polic(y|ies))\b.*\b(details?|summary|overview|info|information|history|list)\b|"
+                       r"\b(details?|summary|overview|list|show|tell me about|what about|history)\b.*\bmy (claims?|polic(y|ies))\b|"
+                       r"\b(what|which) (are|is) my claims?\b|\bdo i have (any|a) (open )?claims?\b|\bmy claims\b", re.I)
+
+
+def claim_summary(kb, c, user):
+    """One claim, in plain words, from the database: what a customer may see about their own claim."""
+    sop9 = kb.sop_sections.get("section 9", {}).get("text", "")
+    m = re.search(r"\b" + c["status"] + r": ([^.]+)\.", sop9)
+    meaning = f" ({m.group(1).strip()})" if m else ""
+    g = kb.db.one("select name from garages where garage_id=?", c["garage_id"]) if c["garage_id"] else None
+    parts = [f"Claim {c['claim_no']} on policy {c['policy_no']}: {c['status']}{meaning}.",
+             f"Loss on {fmt_date(parse_date(c['loss_date']))} in {c['loss_city']} ({str(c['cause']).replace('_', ' ')}), "
+             f"reported on {fmt_date(parse_date(c['intimation_date']))}.",
+             f"Repair: {c['mode']}" + (f" at {c['garage_id']} {g['name']}" if g else "") +
+             (f", garage estimate {fmt_inr(c['estimate_amount'])}." if c["estimate_amount"] else ".")]
+    if c["status"] == "settled":
+        pays = kb.db.all("select amount, paid_on from payments where claim_no=?", c["claim_no"])
+        if pays:
+            parts.append(f"Paid {fmt_inr(sum(p['amount'] for p in pays))} on {pays[-1]['paid_on']}.")
+    elif c["status"] == "approved" and c["payable_amount"]:
+        parts.append(f"Approved payable amount {fmt_inr(c['payable_amount'])}; payment pending.")
+    elif c["status"] == "rejected":
+        parts.append(f"Reason: {c['rejection_reason']}.")
+    elif c["status"] in ("surveyed", "assessed"):
+        r = calc_payable(kb.rules, kb.db, c["claim_no"])
+        if r:
+            parts.append(f"Assessed payable under the policy terms: {fmt_inr(r['amount'])}, subject to approval.")
+    return " ".join(parts)
+
+
+def h_claim_details(kb, q, user, e, c):
+    """'Tell me about claim X', 'details of X', or just the claim number: the claim's summary."""
+    rest = CLAIM_ANY.sub("", q)
+    if re.search(r"details?|summary|overview|tell me (about|more)|info|everything|what about|show", q, re.I) or \
+            len(re.findall(r"[A-Za-z]{3,}", rest)) <= 2:
+        return R(claim_summary(kb, c, user), c["status"], ["database: claims, policies, garages, payments",
+                                                         f"{kb.sop_file}, section 9"])
+    return None
+
+
+def h_my_claims(kb, q, user, e):
+    """A customer asks about their claims in general ('my claim details', 'show my claims')."""
+    if user["role"] != "customer" or e["claim"] or not MY_CLAIMS.search(q):
+        return None
+    rows = kb.db.all("select c.*, p.customer_id from claims c join policies p using(policy_no) where p.customer_id=? "
+                     "order by c.intimation_date desc", user["id"])
+    if not rows:
+        return R("I can't find any claims on your policies.", None, ["database: claims, policies"])
+    if len(rows) == 1:
+        c = claim_row(kb, rows[0]["claim_no"])
+        return R(claim_summary(kb, c, user), c["status"], ["database: claims, policies, garages, payments",
+                                                         f"{kb.sop_file}, section 9"])
+    lines = [f"{r['claim_no']}: {r['status']} (loss {r['loss_date']}, {r['loss_city']})" for r in rows]
+    return R(f"You have {len(rows)} claims: " + "; ".join(lines) + ". Tell me which claim number you'd like the details "
+             "of.", None, ["database: claims, policies", f"{kb.manual_file}, section 14.5"])
 
 
 def only_open_claim(kb, user):
@@ -881,7 +953,9 @@ def rag(kb, q, user, e, k=8):
         if not ctx:
             return R("LaneSure's documents don't contain an answer to that.", "not_found", [])
         top = ctx[0]
-        return R(f"From {top['file']}, {top['locator']}: {re.sub(chr(10), ' ', top['text'])[:500]}", None, [cite_doc(top)])
+        return {**R("I couldn't get a reliable answer to that right now, so I won't guess. The closest clause I found is "
+                    f"{cite_doc(top)}; you can open it below. Try rephrasing, or include a claim, policy or garage number.",
+                    None, [cite_doc(top)]), "_route": "retrieval_no_model"}
     ids = [int(x) for s in out.get("sources", []) for x in re.findall(r"S?(\d+)", str(s))]
     srcs = [cite_doc(ctx[i - 1]) for i in ids if 0 < i <= len(ctx)]
     val = out.get("value")
@@ -899,18 +973,21 @@ def rag(kb, q, user, e, k=8):
     if not grounded(val, cited):
         return R("I couldn't verify an answer against LaneSure's documents, so I won't guess. "
                  + (f"The closest clause is {cite_doc(cited[0])}." if cited else ""), None, srcs[:1])
-    return R(out.get("answer") or "", val, srcs if val != "not_found" else srcs[:1])
+    return {**R(out.get("answer") or "", val, srcs if val != "not_found" else srcs[:1]), "_route": "rag"}
 
 
 # ---------- router ----------
 CLAIM_INTENT = re.compile(r"status|where is|progress|update|how much|pay|amount|approved|settled|surveyed|rejected|"
                           r"when will|what is happening", re.I)
 CLAIM_HANDLERS = [h_paid, h_approver, h_payable, h_ontime, h_complaint, h_letter, h_odometer, h_loss_time,
-                  h_survey_need, h_referral, h_contact, h_remarks, h_status]
+                  h_survey_need, h_referral, h_contact, h_remarks, h_status, h_claim_details]
 GENERAL_HANDLERS = [h_fax, h_garage, h_labour, h_photo_limit, h_towing, h_rule, h_count]
 
 
 MAX_Q = 2000
+NEEDS_CLAIM = re.compile(r"payable amount on|work out the payable|calculate what we owe|status of (the|this|that|a) claim|"
+                         r"who (can|may|has the authority to) approve|odometer|surveyor'?s? remarks|phone number of the "
+                         r"policyholder|intimated on time", re.I)
 
 
 HANDLER_LABEL = {"h_siu": "SIU access rule", "h_fax": "claim file: fax", "h_paid": "database: payments",
@@ -921,7 +998,9 @@ HANDLER_LABEL = {"h_siu": "SIU access rule", "h_fax": "claim file: fax", "h_paid
                  "h_remarks": "database: survey remarks", "h_status": "database: status", "h_garage": "rule: garage on a date",
                  "h_labour": "compute: labour rate", "h_photo_limit": "rule: photo-assessment limit",
                  "h_towing": "rule: towing limit", "h_rule": "rule: wording by date", "h_count": "database: count",
-                 "h_open_claims": "database: your open claims"}
+                 "h_open_claims": "database: your open claims", "h_my_claims": "database: your claims", "h_claim_details": "database: claim summary",
+                 "h_towing": "rule: towing limit", "rag": "retrieval + LLM",
+                 "retrieval_no_model": "retrieval only: the model did not answer", "ask_which_claim": "needs a claim number"}
 
 
 def answer(kb, q, user, memory):
@@ -929,9 +1008,9 @@ def answer(kb, q, user, memory):
     before = (llm.STATS["calls"], llm.STATS["cache_hits"])
     r = _answer(kb, q, user, memory)
     used_llm = (llm.STATS["calls"], llm.STATS["cache_hits"]) != before
-    route = r.pop("_route", None) or ("retrieval + LLM" if used_llm else "retrieval")
+    route = r.pop("_route", None) or ("rag" if used_llm else "retrieval_no_model")
     r["trace"] = {"route": HANDLER_LABEL.get(route, route), "deterministic": not used_llm,
-                  "llm_used": used_llm}
+                  "llm_used": used_llm, "llm_answered": route == "rag"}
     return r
 
 
@@ -994,6 +1073,12 @@ def _answer(kb, q, user, memory):
         r = h_status(kb, "status", user, e, c) if re.search(r"\bclaim\b", q, re.I) and len(q.split()) < 8 else None
         if r:
             return _routed(r, h_status)
+    r = _routed(h_my_claims(kb, q, user, e), h_my_claims)
+    if r:
+        return r
+    if not e["claim"] and NEEDS_CLAIM.search(q):
+        return {**R("Which claim do you mean? Please give the claim number, for example CL-26-0004802.", None, []),
+                "_route": "ask_which_claim"}
     for h in GENERAL_HANDLERS:
         r = _routed(h(kb, q, user, e), h)
         if r:
