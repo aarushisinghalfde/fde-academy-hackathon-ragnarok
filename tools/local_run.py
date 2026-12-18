@@ -1,7 +1,10 @@
 """Run all scenario questions in-process (no server needed) and score them. Usage: python tools/local_run.py [-v]"""
 import json, sys, os, time
 sys.path.insert(0, "app"); sys.path.insert(0, "tools")
-os.environ.setdefault("LLM_CHAIN", "")
+for _l in open("app/.env") if os.path.exists("app/.env") else []:
+    _k, _e, _v = _l.strip().partition("=")
+    if _e and not _k.startswith("#") and _v:
+        os.environ.setdefault(_k, _v)
 import app as A
 from fastapi.testclient import TestClient
 cl = TestClient(A.app)
@@ -17,6 +20,7 @@ import score
 key = [json.loads(l) for l in open("scenarios/key.jsonl")]
 summary, srows = score.score(key, out)
 print(json.dumps(summary))
+import llm; print("LLM stats:", llm.STATS)
 kmap = {k["id"]: k for k in key}
 for o in out:
     ok, why = score.check(kmap[o["id"]]["expect"], o["response"])

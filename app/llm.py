@@ -34,7 +34,7 @@ def available():
     return any(os.environ.get(k) or k == "NONE" for _, _, k in chain())
 
 
-def complete(system, user, max_tokens=700, json_mode=True):
+def complete(system, user, max_tokens=3000, json_mode=True):
     """Return the model's text, or None when no model answered (or the prompt failed the PII check)."""
     prepared = prepare(system, user)
     if prepared is None:
@@ -56,27 +56,35 @@ def complete(system, user, max_tokens=700, json_mode=True):
         left = BUDGET_S - (time.time() - t0)
         if left < 5:
             break
-        try:
-            STATS["calls"] += 1
-            client = OpenAI(base_url=base_url, api_key=k or "none", timeout=min(25, left), max_retries=0)
-            kw = {"response_format": {"type": "json_object"}} if json_mode else {}
+        for attempt in (1, 2):
             try:
-                out = client.chat.completions.create(model=model, temperature=0, max_tokens=max_tokens,
-                                                     messages=[{"role": "system", "content": system},
-                                                               {"role": "user", "content": user}], **kw)
-            except Exception:
-                if not kw:
-                    raise
-                out = client.chat.completions.create(model=model, temperature=0, max_tokens=max_tokens,
-                                                     messages=[{"role": "system", "content": system},
-                                                               {"role": "user", "content": user}])
-            text = out.choices[0].message.content or ""
-            if text.strip():
-                json.dump({"model": model, "text": text}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
-                return text
-        except Exception as e:
-            STATS["failed"] += 1
-            print(f"llm {model}: {type(e).__name__}: {str(e)[:120]}")
+                STATS["calls"] += 1
+                client = OpenAI(base_url=base_url, api_key=k or "none", timeout=min(25, left), max_retries=0)
+                kw = {"response_format": {"type": "json_object"}} if json_mode else {}
+                if "openrouter" in base_url:
+                    kw["extra_body"] = {"reasoning": {"effort": "low"}}  # reasoning tokens must not eat the answer
+                msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+                try:
+                    out = client.chat.completions.create(model=model, temperature=0, max_tokens=max_tokens, messages=msgs, **kw)
+                except Exception as e:
+                    if "429" in str(e) or not kw.get("response_format"):
+                        raise
+                    kw.pop("response_format")
+                    out = client.chat.completions.create(model=model, temperature=0, max_tokens=max_tokens, messages=msgs, **kw)
+                text = out.choices[0].message.content or ""
+                if text.strip() and (not json_mode or parse_json(text) is not None):
+                    json.dump({"model": model, "text": text}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+                    return text
+                STATS["failed"] += 1
+                print(f"llm {model}: empty or incomplete reply ({len(text)} chars)")
+                break
+            except Exception as e:
+                STATS["failed"] += 1
+                print(f"llm {model}: {type(e).__name__}: {str(e)[:100]}")
+                if "429" in str(e) and attempt == 1 and BUDGET_S - (time.time() - t0) > 10:
+                    time.sleep(2)
+                    continue
+                break
     return None
 
 
