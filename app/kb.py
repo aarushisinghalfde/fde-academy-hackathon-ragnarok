@@ -92,6 +92,10 @@ class KB:
             e["effective_date"] = parse_date(e["effective"])
             e["in_force"] = e["status"].lower().startswith("approved") and e["effective_date"] is not None
         self.metro = self._city_list("metro city")
+        md = self.definitions.get("metro city", {}).get("text", "")
+        m = re.search(r":\s*(.*?)\.", md) or re.search(r"cities.*?:\s*(.*?)\.", md)
+        names = re.split(r",\s*|\s+and\s+", m.group(1)) if m else []
+        self.metro_all = [n.strip() for n in names if n.strip() and n.strip()[0].isupper()] or self.metro
         self.regions = {}
         for k, v in self.definitions.items():
             if k.startswith("region "):
@@ -178,7 +182,7 @@ class KB:
             c["lapses"] = parse_date(m.group(1)) if m else None
             c["relief_para"] = self._para_with(flat, r"treated as intimated on time")
             # photo-assessment limit
-            m = re.search(r"(?:With effect from " + DATE_RE + r", )?an? (\w+) claim may be assessed on photographs when the "
+            m = re.search(r"(?:With effect from " + DATE_RE + r"[^,.]*, )?an? (\w+) claim may be assessed on photographs when the "
                           r"garage estimate is up to ₹([\d,]+)", flat)
             c["photo"] = None
             if m:
