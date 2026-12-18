@@ -140,7 +140,7 @@
     <button class="btn" id="newconv">＋ New conversation</button>
     <h2>Try asking</h2>
     <div class="examples" id="examples"></div>
-    <p class="note">🎤 Press the microphone and ask out loud; the answer is read back to you. Voice works in Chrome and Edge.<br><br>
+    <p class="note">🎤 Press the microphone and ask out loud; the answer is spoken back to you. Voice works in Chrome and Edge.<br><br>
       🔒 What you see depends on your role: executives see contact details masked to the last four characters,
       Aadhaar numbers are always masked, and nothing can be approved or changed here.</p>
   </aside>
@@ -160,7 +160,6 @@
         <button class="send" id="send">Send</button>
       </div>
       <div class="opts">
-        <label><input type="checkbox" id="speak" checked> 🔊 Read answers aloud</label>
         <button class="icon" id="stop" hidden>■ Stop reading</button>
         <span id="voicehint"></span>
       </div>
@@ -284,7 +283,7 @@ async function ask(q, spoken) {
       body: JSON.stringify({ question: q, user: user(), conversation_id: state.conv }) });
     const r = await res.json();
     renderAnswer(t, r);
-    if (spoken || $("#speak").checked) speak(r.answer);
+    if (spoken) speak(r.answer);  // asked by voice -> answered by voice
   } catch (e) {
     renderAnswer(t, { answer: "The assistant could not be reached. Please try again.", value: null, sources: [], refused: false });
   } finally { state.busy = false; $("#send").disabled = false; $("#q").focus(); }
@@ -361,12 +360,11 @@ fetch("/health").then(r => r.json()).then(j => {
   $("#health").innerHTML = ""; const d = el("span", "dot ok"); $("#health").append(d, document.createTextNode(`Connected · ${j.chunks} clauses indexed`));
 }).catch(() => { $("#health").textContent = "Offline"; });
 
-// Demo links: ?as=cust|exec|mgr&q=question[&src=1] signs in as that role and asks on load (reading aloud off).
+// Demo links: ?as=cust|exec|mgr&q=question[&src=1] signs in as that role and asks on load.
 const params = new URLSearchParams(location.search);
 if (PRESETS.some(p => p.key === params.get("as"))) state.preset = params.get("as");
 renderWho(); renderExamples();
 if (params.get("q")) {
-  $("#speak").checked = false;
   (async () => {
     for (const q of params.getAll("q")) await ask(q);
     const chips = document.querySelectorAll(".chip"); if (params.get("src") && chips.length) chips[0].click();
