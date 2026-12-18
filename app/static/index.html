@@ -279,7 +279,7 @@
     <details class="help">
       <summary>Voice and privacy</summary>
       <p>Example questions for your role are on the start screen; press New conversation to see them again.</p>
-      <p>🎤 Press the microphone and ask out loud; the answer is read back to you. Voice works in Chrome and Edge.</p>
+      <p>🎤 Press the microphone and ask out loud; the answer is spoken back to you. Voice works in Chrome and Edge.</p>
       <p>🔒 What you see depends on your role: executives see contact details masked to the last four characters,
         Aadhaar numbers are always masked, and nothing can be approved or changed here.</p>
     </details>
@@ -295,7 +295,6 @@
         <button class="send" id="send">Send</button>
       </div>
       <div class="opts">
-        <label><input type="checkbox" id="speak" checked> 🔊 Read answers aloud</label>
         <button class="icon" id="stop" hidden>■ Stop reading</button>
         <span id="voicehint"></span>
         <span class="hint">Enter to send · Shift+Enter for a new line</span>
@@ -613,7 +612,7 @@ function renderAnswer(holder, r) {
   if (head.pill) top.append(el("span", "pill-v " + head.pill[0], head.pill[1]));
   if (head.value) top.append(el("span", "value", head.value));
   const tools = el("div", "tools"); const say = el("button", "icon", "🔊"); say.title = "Read aloud"; say.setAttribute("aria-label", "Read this answer aloud");
-  say.addEventListener("click", () => speak(r.answer)); tools.append(say);
+  say.addEventListener("click", () => speak(r.speech || r.answer)); tools.append(say);
   c.append(tools); if (top.childElementCount) c.append(top); c.append(body);
   if (r.sources && r.sources.length) c.append(renderSources(r.sources));
   const basis = basisFor(r);
@@ -645,7 +644,7 @@ async function ask(q, spoken) {
       renderError(t, q, (r && r.detail && typeof r.detail === "string") ? r.detail : `The assistant could not answer (error ${res.status}). Please try again.`);
     } else {
       renderAnswer(t, r);
-      if (spoken || $("#speak").checked) speak(r.answer);
+      if (spoken) speak(r.speech || r.answer);  // asked by voice -> answered by voice
     }
   } catch (e) {
     renderError(t, q, "The assistant could not be reached. Check that the server is running, then try again.");
@@ -670,16 +669,35 @@ function speakable(t) {
   return t.replace(/₹\s?([\d,]+)/g, (_, n) => n.replace(/,/g, "") + " rupees")
           .replace(/\bCL-(\d\d)-(\d+)/g, "claim $1 $2").replace(/\s+/g, " ").slice(0, 900);
 }
-function speak(text) {
+let player = null;
+async function speak(text) {
+  stopSpeaking();
+  try {  // natural neural voice from the server (Google Cloud Text-to-Speech)
+    const res = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (res.ok) {
+      const url = URL.createObjectURL(await res.blob());
+      player = new Audio(url); $("#stop").hidden = false;
+      player.onended = player.onerror = () => { $("#stop").hidden = true; URL.revokeObjectURL(url); };
+      await player.play(); return;
+    }
+  } catch {}
+  browserSpeak(text);  // fallback: the browser's own voice
+}
+function browserSpeak(text) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(speakable(text));
   const voices = speechSynthesis.getVoices();
-  u.voice = voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en")) || null;
-  u.rate = 1.02; u.onstart = () => ($("#stop").hidden = false); u.onend = u.onerror = () => ($("#stop").hidden = true);
+  const natural = (v) => /natural|neural|online|premium|enhanced/i.test(v.name);
+  u.voice = voices.find(v => v.lang === "en-IN" && natural(v)) || voices.find(v => v.lang.startsWith("en") && natural(v)) ||
+            voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en")) || null;
+  u.rate = 1.0; u.onstart = () => ($("#stop").hidden = false); u.onend = u.onerror = () => ($("#stop").hidden = true);
   speechSynthesis.speak(u);
 }
-function stopSpeaking() { if ("speechSynthesis" in window) speechSynthesis.cancel(); $("#stop").hidden = true; }
+function stopSpeaking() {
+  if (player) { player.pause(); player = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel(); $("#stop").hidden = true;
+}
 
 // ---------- voice in ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -730,11 +748,11 @@ fetch("/health").then(r => r.json()).then(j => {
   $("#health").innerHTML = ""; const d = el("span", "dot ok"); $("#health").append(d, document.createTextNode(`Connected · ${j.chunks} clauses indexed`));
 }).catch(() => { $("#health").innerHTML = ""; $("#health").append(el("span", "dot bad"), document.createTextNode("Offline")); });
 
-// Demo links: ?q=question[&q=...][&src=1] ask those questions once signed in (reading aloud off).
+// Demo links: ?q=question[&q=...][&src=1] ask those questions once signed in.
 const params = new URLSearchParams(location.search);
 let demoDone = false;
 async function runDemoQuestions() {
-  if (demoDone || !params.get("q")) return; demoDone = true; $("#speak").checked = false;
+  if (demoDone || !params.get("q")) return; demoDone = true;
   for (const q of params.getAll("q")) await ask(q);
   const chips = document.querySelectorAll(".chip"); if (params.get("src") && chips.length) chips[0].click();
 }

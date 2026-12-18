@@ -9,3 +9,4 @@ openpyxl
 rank-bm25
 openai
 langsmith
+httpx

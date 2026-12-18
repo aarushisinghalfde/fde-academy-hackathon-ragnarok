@@ -31,6 +31,9 @@ SYNONYMS = {
     "tow": "towing", "intimate": "intimate intimation report", "report": "intimate intimation", "ncb": "no claim bonus",
     "consumables": "consumables consumable", "photos": "photographs photo assessment", "photographs": "photo assessment",
     "katega": "depreciation", "kitna": "how much", "tyre": "tyres tyre", "aadhaar": "aadhaar", "update": "update updates",
+    "midnight": "night-time night", "late night": "night-time", "in-person": "physical", "in person": "physical",
+    "disagree": "differs different prevails governs", "conflict": "differs prevails governs", "cap": "limit up to",
+    "court": "legal action", "sue": "legal action",
 }
 STOP = set("a an the of to in on for and or is are be by with what which who how much many does do can could i my me "
            "it its at as from that this there their our your will would should may must after before under".split())
@@ -109,6 +112,27 @@ def chunk_document(file, text, doc_type):
     return []
 
 
+HEADING = re.compile(r"^(?:Part [A-Z]\. .+|\d{1,2}\. [A-Z][^.]{2,60}|.{3,60} add-on \(code \w+\)|Schedule [A-Z]: .+|"
+                     r"Annexure [A-E]: .+|Subject: .+)$", re.M)
+USE_HEADERS = True  # measured in eval/retrieval_eval.py (EVALUATION.md)
+
+
+def doc_title(file):
+    """'03_Addon_Covers_Wording.pdf' -> 'Addon Covers Wording'."""
+    return re.sub(r"^\d+_", "", file.rsplit(".", 1)[0]).replace("_", " ")
+
+
+def last_heading(text):
+    hs = HEADING.findall(text)
+    return hs[-1].strip() if hs else ""
+
+
+def index_text(c):
+    if not USE_HEADERS:
+        return c["file"] + " " + c["text"]
+    return f"{doc_title(c['file'])} {c.get('heading', '')} {c['text']}"
+
+
 class Index:
     def __init__(self, docs):
         self.chunks = []
@@ -124,9 +148,15 @@ class Index:
                 metas = [p["meta"] for p in pages]
             else:
                 metas = [meta] * len(parts)
+            title = doc_title(file)
+            heading = ""
             for (loc, text), m in zip(parts, metas):
-                self.chunks.append({"file": file, "rel": pages[0]["rel"], "locator": loc, "text": text.strip(), "meta": m})
-        self.bm25 = BM25Okapi([tokenize(c["file"] + " " + c["text"]) for c in self.chunks])
+                # contextual chunk header: the document title and the heading this chunk sits under, so a clause that
+                # never names its subject ("N2 Tyres ... are not covered by this add-on") is still found by it
+                self.chunks.append({"file": file, "rel": pages[0]["rel"], "locator": loc, "text": text.strip(), "meta": m,
+                                    "heading": heading})
+                heading = last_heading(text) or heading
+        self.bm25 = BM25Okapi([tokenize(index_text(c)) for c in self.chunks])
 
     def allowed(self, c, role, include_excluded=False):
         m = c["meta"]

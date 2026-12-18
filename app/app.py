@@ -27,13 +27,14 @@ for _env in (os.path.join(HERE, ".env"), os.path.join(HERE, "..", ".env")):
             if _eq and not _key.startswith("#") and _val.strip():
                 os.environ.setdefault(_key.strip(), _val.strip())
 
-from fastapi import FastAPI, Header, HTTPException  # noqa: E402
-from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
+from fastapi import FastAPI, Header, HTTPException, Request  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 import auth  # noqa: E402
 import guard  # noqa: E402
 import tracing  # noqa: E402  (before answer: it switches the SDK's global tracing off)
+import tts  # noqa: E402
 from answer import answer  # noqa: E402
 from kb import KB  # noqa: E402
 
@@ -138,6 +139,8 @@ def _ask(question, user, conversation_id, want_trace):
     out = output_guard(r, user["role"])
     if want_trace:  # the UI asks for a trace (how the answer was made); the contract's four fields are unchanged
         out["trace"] = dict(t, run_id=tracing.current_run_id()) if t else r.get("trace")
+        out["speech"] = tts.to_speech(out["answer"])  # spoken version of the (already masked) answer
+        tts.remember(out["speech"])
     return out
 
 
@@ -146,6 +149,23 @@ def output_guard(r, role):
     """Mask by role and drop planted text: the last step before anything reaches the asker."""
     return {"answer": guard.mask_text(r["answer"], role), "value": guard.mask_value(r["value"], role),
             "sources": [guard.mask_text(s, role) for s in r["sources"]], "refused": bool(r["refused"])}
+
+
+class Speak(BaseModel):
+    text: str
+
+
+@app.post("/tts")
+def speak(req: Speak, request: Request):
+    """Natural speech (Google Cloud Text-to-Speech, Indian English neural voice) for an answer this server just gave.
+    503 when unavailable: the UI then uses the browser's own voice."""
+    ok, why = tts.allowed(req.text, request.client.host if request.client else "?")
+    if not ok:
+        raise HTTPException(403, why)
+    mp3 = tts.synthesize(req.text)
+    if mp3 is None:
+        raise HTTPException(503, "text-to-speech unavailable")
+    return Response(content=mp3, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/source")
