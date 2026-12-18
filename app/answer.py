@@ -83,6 +83,7 @@ def claim_row(kb, claim_no):
                      "join policies p using(policy_no) where claim_no=?", claim_no)
 
 
+@tracing.step("authorised_person")
 def authorised_person(kb, claim_no):
     """The person a written authorisation on the claim file names (manual 9.5), or None."""
     for d in kb.docs_for_claim(claim_no):
@@ -276,6 +277,7 @@ def h_my_claims(kb, q, user, e):
              "of.", None, ["database: claims, policies", f"{kb.manual_file}, section 14.5"])
 
 
+@tracing.step("only_open_claim")
 def only_open_claim(kb, user):
     rows = kb.db.all("select c.claim_no from claims c join policies p using(policy_no) where p.customer_id=? and "
                      "c.status not in ('settled','rejected')", user["id"])
@@ -332,6 +334,7 @@ def h_payable(kb, q, user, e, c):
     return R(" ".join(lines), r["amount"], r["sources"])
 
 
+@tracing.step("approval_rule")
 def approval_rule(kb, c, amount, on=TODAY):
     """(role, limits, circular or None, notes) for approving `amount` on claim c on date `on`."""
     limits = dict(kb.limits)
@@ -426,6 +429,7 @@ def h_remarks(kb, q, user, e, c):
     return R(txt, None, ["database: surveys"])
 
 
+@tracing.step("odometer")
 def _odometer(kb, claim_no):
     for d in kb.docs_for_claim(claim_no, "field_note"):
         m = re.search(r"Odometer[^\n:]*:\s*(.*)", d["text"])
@@ -457,6 +461,7 @@ def h_odometer(kb, q, user, e, c):
     return R(txt, f"{raw} km", [cite_doc(d), f"{kb.manual_file}, section 4.8"])
 
 
+@tracing.step("chat_time")
 def _chat_time(kb, claim_no):
     for d in kb.docs_for_claim(claim_no, "chat"):
         t = re.sub(r"\s+", " ", d["text"])
@@ -477,6 +482,7 @@ def h_loss_time(kb, q, user, e, c):
              f"(\"...{ctx.strip()}...\").", val, [cite_doc(d), f"{kb.manual_file}, section 3.6"])
 
 
+@tracing.step("photo_limit")
 def photo_limit(kb, cause, city, on=TODAY):
     """(limit, source list, chain notes) for a claim of this cause and city, on a date (manual 4.2, 2.3)."""
     limit, srcs, notes = kb.sop_photo_limit, [f"{kb.sop_file}, section 4"], []
@@ -568,6 +574,7 @@ def h_referral(kb, q, user, e, c):
              [f"{kb.manual_file}, section 4.6", "database: claims"])
 
 
+@tracing.step("intimation_check")
 def intimation_check(kb, c):
     """(on_time bool, explanation, sources) under clause F1 of the governing wording and any relief circular."""
     w = kb.rules.wording_for(parse_date(c["start_date"]))
@@ -755,6 +762,7 @@ def h_labour(kb, q, user, e):
               f"{kb.manual_file}, section 12.2"])
 
 
+@tracing.step("policy_start_from")
 def policy_start_from(kb, q, e, user):
     """The policy start date a rule question is about: a named policy, a date in the question, or today."""
     if e["policy"]:
@@ -766,6 +774,7 @@ def policy_start_from(kb, q, e, user):
     return TODAY, "a policy starting today (18 December 2026)", None
 
 
+@tracing.step("material_of")
 def material_of(kb, q):
     ql = q.lower()
     # a named part first: the Surveyor Guidelines / manual Annexure E map parts to material groups
@@ -997,9 +1006,27 @@ def grounded(val, chunks):
     return all(n in text for n in nums) if nums else True
 
 
-@tracing.traceable(name="rag", run_type="chain",
-                   process_inputs=lambda d: {"question": d["q"], "role": d["user"]["role"], "entities": d["e"],
-                                             "k": d.get("k", 8)})
+def _trace_context(q, how, gov, hits, keep, linked, extra, ctx, excluded):
+    """One span showing the exact LLM context: each [S<n>] source, why it is there, and what was left out."""
+    if not tracing.ENABLED:
+        return
+    why = {}
+    for label, group in (("cross-reference", extra), ("linked endorsement/definition", linked), ("retrieved", keep)):
+        for c in group:
+            why[id(c)] = label  # a retrieved clause keeps that label even when also linked
+    docs = [{"type": "Document", "page_content": c.get("llm_text", c["text"])[:1200],
+             "metadata": {"id": f"S{i}", "source": cite_doc(c), "why": why.get(id(c)),
+                          "doc_type": c["meta"].get("doc_type"), "status": c["meta"].get("status")}}
+            for i, c in enumerate(ctx, 1)]
+    dropped = [{"source": cite_doc(c), "reason": "personal or restricted (claim file, SIU, audio)" if not llm_safe(c)
+                else "another wording version" if c["meta"].get("doc_type") == "wording" else "below the cut"}
+               for c in hits if c not in ctx]
+    with tracing.span("rag.context", run_type="retriever",
+                      inputs={"question": q, "concerns": how, "governing_wording": gov.file if gov else None}) as sp:
+        sp.end(outputs={"documents": docs, "dropped": dropped,
+                        "shown_as_not_a_source": [cite_doc(c) for c in excluded[:2]]})
+
+
 def rag_context(kb, q, user, e, k=8, link=True):
     """What the model reads: BM25 hits filtered by status and role, the governing wording version only, then (link=True)
     the clauses that change what a hit says: endorsements amending a manual section, cross-referenced sections,
@@ -1040,9 +1067,13 @@ def rag_context(kb, q, user, e, k=8, link=True):
             ctx.append(c)
     ctx = [c for c in ctx if llm_safe(c)][:14]
     excluded = [c for _, c in kb.index.search(q, role, k=4, include_excluded=True) if not kb.index.allowed(c, role)]
+    _trace_context(q, how, gov, hits, keep, linked, extra, ctx, excluded)
     return ctx, gov, how, excluded
 
 
+@tracing.traceable(name="rag", run_type="chain",
+                   process_inputs=lambda d: {"question": d["q"], "role": d["user"]["role"], "entities": d["e"],
+                                             "k": d.get("k", 8)})
 def rag(kb, q, user, e, k=8):
     role = user["role"]
     ctx, gov, how, excluded = rag_context(kb, q, user, e, k)
@@ -1078,6 +1109,8 @@ def rag(kb, q, user, e, k=8):
         else:
             val = v
     cited = [ctx[i - 1] for i in ids if 0 < i <= len(ctx)]
+    with tracing.span("rag.read_model_answer", run_type="parser", inputs={"model_json": out}) as sp:
+        sp.end(outputs={"value": val, "source_ids": [f"S{i}" for i in ids], "citations": srcs})
     if not grounded(val, cited):
         return R("I couldn't verify an answer against LaneSure's documents, so I won't guess. "
                  + (f"The closest clause is {cite_doc(cited[0])}." if cited else ""), None, srcs[:1])
@@ -1256,6 +1289,7 @@ def h_next(kb, q, user, e, c):
     return R(txt.strip(), c["status"], ["database: claims", f"{kb.sop_file}, section 9", f"{kb.sop_file}, section 6"])
 
 
+@tracing.step("resolve_claim")
 def resolve_claim(kb, q, user, e, memory):
     """A claim the question is about without naming it: from the conversation, or the customer's only claim.
     Returns a claim number, 'ASK' when the question needs a claim we cannot tell, or None."""
@@ -1322,12 +1356,18 @@ refusal_intent = tracing.traceable(name="guard.refusal", run_type="tool")(guard.
 
 def _first(label, handlers, *args):
     """Run handlers in order and return (handler, answer) for the first that answers, else (None, None).
-    One 'dispatch' span per group records which handlers were tried and which one answered."""
+    One 'dispatch' span per group records which handlers were tried and which one answered; under it, one span per
+    handler tried, holding the lookups and SQL it ran and whether it answered or passed."""
+    _, q, user, e, *rest = args
+    claim_no = rest[0]["claim_no"] if rest and rest[0] else None
     with tracing.span(f"dispatch:{label}", inputs={"handlers": [h.__name__ for h in handlers]}) as sp:
         tried = []
         for h in handlers:
             tried.append(h.__name__)
-            r = h(*args)
+            with tracing.span(h.__name__, run_type="tool",
+                              inputs={"question": q, "role": user["role"], "entities": e, "claim_no": claim_no}) as hs:
+                r = h(*args)
+                hs.end(outputs={"answered": True, **r} if r else {"answered": False})
             if r:
                 sp.end(outputs={"matched": h.__name__, "tried": tried, "answer": r})
                 return h, r
@@ -1371,6 +1411,7 @@ def _answer(kb, q, user, memory):
                        memory, "claim", q)
     if resolved:
         e["claim"] = resolved
+        tracing.annotate(metadata={"claim_from_context": resolved}, tags=["follow_up"])
     if e["claim"] and SHARE_AMBIG.search(q) and not SHARE_CLEAR.search(q) and user["role"] == "customer":
         return clarify(f"Just so I get this right for claim {e['claim']}: do you mean (1) how much LaneSure will pay on the "
                        "claim, or (2) how much you will have to pay yourself?", memory, "which_pay", q, [e["claim"]])
@@ -1380,6 +1421,7 @@ def _answer(kb, q, user, memory):
         if r:
             return _routed(r, h)
         e["claim"] = only_open_claim(kb, user)
+        tracing.annotate(metadata={"claim_from_only_open_claim": e["claim"]})
     if e["policy"] and user["role"] == "customer":
         p = kb.db.one("select customer_id from policies where policy_no=?", e["policy"])
         if p and p["customer_id"] != user["id"]:
