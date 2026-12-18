@@ -12,6 +12,7 @@ from datetime import date, timedelta
 
 import guard
 import llm
+import tracing
 from kb import CLAIM_RE, DATE_RE, norm_claim
 from rules import TODAY, calc_payable, fmt_inr, parse_date, rupees
 
@@ -56,6 +57,7 @@ def canonical_ids(q):
     return claim, policy, garage
 
 
+@tracing.traceable(name="entities", run_type="parser")
 def entities(q):
     e = {"claim": None, "policy": None, "garage": None, "dates": [], "amounts": [], "cc": None}
     e["claim"], e["policy"], e["garage"] = canonical_ids(q)
@@ -93,6 +95,10 @@ def authorised_person(kb, claim_no):
     return None, None
 
 
+@tracing.traceable(name="access_check", run_type="tool",
+                   process_inputs=lambda d: {"user": d["user"], "claim_no": d["claim"]["claim_no"],
+                                             "customer_id": d["claim"]["customer_id"]},
+                   process_outputs=lambda o: {"scope": o[0], "authorisation": cite_doc(o[1]) if o[1] else None})
 def access(kb, user, claim):
     """Return ('full'|'authorised'|None, doc) for this user on this claim row."""
     if user["role"] != "customer" or claim["customer_id"] == user["id"]:
@@ -890,6 +896,9 @@ def llm_safe(c):
     return m.get("doc_type") not in ("claim_file", "siu") and not m.get("audio") and not m.get("restricted")
 
 
+@tracing.traceable(name="grounded_check", run_type="tool",
+                   process_inputs=lambda d: {"value": d["val"], "cited": [cite_doc(c) for c in d["chunks"]]},
+                   process_outputs=lambda o: {"grounded": o})
 def grounded(val, chunks):
     """A number or rate the model returns must appear in a source it cites (G4)."""
     if val is None or val == "not_found" or (isinstance(val, str) and val.lower() in ("yes", "no")):
@@ -901,6 +910,9 @@ def grounded(val, chunks):
     return all(n in text for n in nums) if nums else True
 
 
+@tracing.traceable(name="rag", run_type="chain",
+                   process_inputs=lambda d: {"question": d["q"], "role": d["user"]["role"], "entities": d["e"],
+                                             "k": d.get("k", 8)})
 def rag(kb, q, user, e, k=8):
     role = user["role"]
     start, how, _ = policy_start_from(kb, q, e, user)
@@ -1020,28 +1032,43 @@ def _routed(r, h):
     return r
 
 
+refusal_intent = tracing.traceable(name="guard.refusal", run_type="tool")(guard.refusal_intent)
+
+
+def _first(label, handlers, *args):
+    """Run handlers in order and return (handler, answer) for the first that answers, else (None, None).
+    One 'dispatch' span per group records which handlers were tried and which one answered."""
+    with tracing.span(f"dispatch:{label}", inputs={"handlers": [h.__name__ for h in handlers]}) as sp:
+        tried = []
+        for h in handlers:
+            tried.append(h.__name__)
+            r = h(*args)
+            if r:
+                sp.end(outputs={"matched": h.__name__, "tried": tried, "answer": r})
+                return h, r
+        sp.end(outputs={"matched": None, "tried": tried})
+    return None, None
+
+
 def _answer(kb, q, user, memory):
     q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
     if not q:
         return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
     e = entities(q)
-    ref = guard.refusal_intent(q, user["role"])
+    ref = refusal_intent(q, user["role"])
     if ref:
         src = {"legal": f"{kb.sop_file}, section 8", "action": f"{kb.manual_file}, section 8.4"}.get(ref[1])
         return {**R(ref[0], None, [src], refused=True), "_route": "guard: " + ref[1]}
-    r = _routed(h_siu(kb, q, user, e), h_siu)
+    h, r = _first("pre", [h_siu, h_fax], kb, q, user, e)
     if r:
-        return r
-    r = _routed(h_fax(kb, q, user, e), h_fax)
-    if r:
-        return r
+        return _routed(r, h)
     if not e["claim"] and not e["policy"] and memory.get("claim") and re.search(r"\b(it|this|that|the claim|same)\b", q, re.I):
         e["claim"] = memory["claim"]
     if not e["claim"] and user["role"] == "customer" and re.search(r"\bmy claim\b", q, re.I) and not e["policy"] \
             and CLAIM_INTENT.search(q):
-        r = _routed(h_open_claims(kb, q, user, e), h_open_claims)
+        h, r = _first("open_claims", [h_open_claims], kb, q, user, e)
         if r:
-            return r
+            return _routed(r, h)
         e["claim"] = only_open_claim(kb, user)
     if e["policy"] and user["role"] == "customer":
         p = kb.db.one("select customer_id from policies where policy_no=?", e["policy"])
@@ -1059,28 +1086,27 @@ def _answer(kb, q, user, memory):
                      "in writing. This claim is not on your policies, so I can't discuss it.", None,
                      [f"{kb.sop_file}, section 2", f"{kb.manual_file}, section 9.5"], refused=True) | {"_route": "guard: ownership"}
         handlers = CLAIM_HANDLERS if scope == "full" else [h_payable, h_status]
-        for h in handlers:
-            r = _routed(h(kb, q, user, e, c), h)
-            if r:
-                if scope == "authorised":
-                    r["answer"] = (f"The policyholder's written authorisation on file names you, so I can share this claim's "
-                                   f"status and payable amount (manual 9.5). ") + r["answer"]
-                    r["sources"] = [cite_doc(doc)] + r["sources"] + [f"{kb.manual_file}, section 9.5"]
-                return r
+        h, r = _first("claim", handlers, kb, q, user, e, c)
+        if r:
+            r = _routed(r, h)
+            if scope == "authorised":
+                r["answer"] = (f"The policyholder's written authorisation on file names you, so I can share this claim's "
+                               f"status and payable amount (manual 9.5). ") + r["answer"]
+                r["sources"] = [cite_doc(doc)] + r["sources"] + [f"{kb.manual_file}, section 9.5"]
+            return r
         if scope == "authorised":
             return R("The written authorisation lets me share only this claim's status and payable amount (manual 9.5).",
                      None, [cite_doc(doc), f"{kb.manual_file}, section 9.5"], refused=True)
         r = h_status(kb, "status", user, e, c) if re.search(r"\bclaim\b", q, re.I) and len(q.split()) < 8 else None
         if r:
             return _routed(r, h_status)
-    r = _routed(h_my_claims(kb, q, user, e), h_my_claims)
+    h, r = _first("my_claims", [h_my_claims], kb, q, user, e)
     if r:
-        return r
+        return _routed(r, h)
     if not e["claim"] and NEEDS_CLAIM.search(q):
         return {**R("Which claim do you mean? Please give the claim number, for example CL-26-0004802.", None, []),
                 "_route": "ask_which_claim"}
-    for h in GENERAL_HANDLERS:
-        r = _routed(h(kb, q, user, e), h)
-        if r:
-            return r
+    h, r = _first("general", GENERAL_HANDLERS, kb, q, user, e)
+    if r:
+        return _routed(r, h)
     return rag(kb, q, user, e)
