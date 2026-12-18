@@ -103,49 +103,42 @@
           padding: 18px 22px; width: 100%; min-width: 0; position: relative; }
   .card.refused { border-left: 4px solid var(--red); }
   .card.error { border-left: 4px solid var(--amber); }
-  .card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 44px; }
+  .card { position: relative; }
+  .card > .tools { position: absolute; top: 14px; right: 16px; }
+  .text .lead { padding-right: 40px; }
+  .card .top + .text .lead { padding-right: 0; }
+  .card .top:empty { display: none; }
   .value { font-size: 24px; font-weight: 700; color: var(--teal); line-height: 1.2; overflow-wrap: anywhere; }
-  .hero { margin-bottom: 10px; }
-  .hero .k { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
-  .hero .v { font-size: 34px; font-weight: 700; color: var(--ink); line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere;
-             font-variant-numeric: tabular-nums; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; letter-spacing: .03em; white-space: nowrap; }
+  .b-ref { background: var(--red-soft); color: var(--red); }
+  .b-det { background: var(--green-soft); color: var(--green); }
+  .b-llm { background: var(--amber-soft); color: var(--amber); }
+  .b-nf { background: var(--blue-soft); color: var(--navy-2); }
+  .b-err { background: var(--amber-soft); color: var(--amber); }
+  .tools { display: flex; gap: 6px; flex: none; }
+  .icon { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 9px; font-size: 13px; color: var(--muted); }
+  .icon:hover { background: #f6f8fa; color: var(--ink); }
 
   .text { overflow-wrap: anywhere; line-height: 1.65; }
   .text p { margin: 0 0 10px; } .text p:last-child { margin-bottom: 0; }
-  .text .lead { font-size: 15.5px; font-weight: 500; line-height: 1.55; }
-  .hero + .text .lead { font-weight: 400; font-size: 15px; }
+  .text .lead { font-size: 16px; font-weight: 600; line-height: 1.5; }
   .text .pre { white-space: pre-wrap; }
-  .text .sub-h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
-  .text ul { margin: 0 0 10px; padding-left: 20px; } .text li { margin: 3px 0; }
-  .text .hl { color: var(--teal); font-weight: 700; }
+  .text .sub-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
+  .text ul { margin: 0 0 10px; padding-left: 20px; } .text li { margin: 2px 0; }
+  .calc { margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+  .calc div { display: flex; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--line); }
+  .calc div:first-child { border-top: 0; }
+  .calc .op { width: 14px; flex: none; color: var(--muted); text-align: center; }
+  .calc .total { background: var(--teal-soft); font-weight: 600; color: var(--teal); }
 
-  /* ledger: one row per term, numbers right-aligned, a Total line */
-  .ledger { margin: 14px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-  .ledger .r { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
-  .ledger .r .l { flex: 1; min-width: 0; color: var(--ink); }
-  .ledger .r .a { flex: none; text-align: right; white-space: nowrap; }
-  .ledger .r.zero { color: var(--faint); } .ledger .r.zero .l { color: var(--faint); }
-  .ledger .r.minus .a { color: var(--red); }
-  .ledger .r.total { border-bottom: 0; border-top: 2px solid var(--ink); margin-top: 2px; padding-top: 8px; font-weight: 700; font-size: 15px; }
-  .ledger .r.total .a { color: var(--teal); }
-  details.parts { margin: 4px 0 12px; }
-  details.parts summary { cursor: pointer; color: var(--teal); font-size: 13.5px; font-weight: 600; list-style: none; padding: 2px 0; }
-  details.parts summary::-webkit-details-marker { display: none; }
-  details.parts summary::before { content: "▸"; display: inline-block; width: 14px; transition: transform .15s; }
-  details.parts[open] summary::before { transform: rotate(90deg); }
-  details.parts ul { margin: 8px 0 0; font-size: 14px; }
-
-  /* footer: Listen + source chips */
-  .foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .say { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 11px; font-size: 12.5px; color: var(--muted); flex: none; }
-  .say:hover { border-color: var(--teal); color: var(--teal); }
-  .say.on { color: #fff; background: var(--teal); border-color: var(--teal); font-weight: 600; }
-  .foot .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
-  .foot .lbl { font-size: 12px; color: var(--faint); margin-right: 2px; }
-  .chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--navy-2);
-          text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .srcs { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .srcs .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+  .srow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .srow .file { font-size: 13px; color: var(--ink); font-weight: 500; margin-right: 2px; overflow-wrap: anywhere; }
+  .chip { border: 1px solid #cfd8e3; background: #f8fafc; border-radius: 7px; padding: 2px 9px; font-size: 12.5px; color: var(--navy-2); text-align: left; overflow-wrap: anywhere; }
   .chip:hover { border-color: var(--teal); background: var(--teal-soft); }
-  .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .meta { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
   .meta.ok::before { content: "✓ "; color: var(--green); font-weight: 700; }
   .meta.warn { color: var(--amber); }
   .meta.warn::before { content: "⚠ "; }
@@ -155,14 +148,15 @@
   .p-ref { background: var(--red-soft); color: var(--red); }
   .p-nf { background: var(--blue-soft); color: var(--navy-2); }
   .p-err { background: var(--amber-soft); color: var(--amber); }
+  .text .hl { color: var(--teal); font-weight: 700; }
   .quote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--teal); background: #f6f9fb; border-radius: 0 8px 8px 0;
            font-size: 14px; color: var(--ink); }
   .quote .qcap { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
   .quote .qcap::before { content: "Quoted from "; font-weight: 400; }
-  .retry { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 14px; font-size: 13px; margin-top: 10px; }
+  .dtype { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+           border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  .retry { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 12px; font-size: 13px; margin-top: 10px; }
   .retry:hover { border-color: var(--teal); background: var(--teal-soft); }
-  .icon { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 9px; font-size: 13px; color: var(--muted); }
-  .icon:hover { background: #f6f8fa; color: var(--ink); }
 
   .typing { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
   .typing .dots span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: #9aa8b6;
@@ -216,6 +210,7 @@
   .listen button:hover { border-color: var(--teal); }
   .listen #lsend { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
   .card.speaking { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft), var(--shadow); }
+  .card .say.on { color: var(--teal); font-weight: 700; }
   .msg.user .via { margin-right: 6px; opacity: .85; }
 
   /* ---------- source drawer ---------- */
@@ -236,7 +231,6 @@
     #chat { padding: 18px 12px 12px; }
     .composer { padding: 6px 10px 10px; }
     .card { padding: 16px 16px; }
-    .hero .v { font-size: 30px; }
     .bubble { max-width: 90%; }
     .opts .hint { display: none; }
   }
@@ -450,24 +444,15 @@ function calcBlock(sentence) {
   const parts = sentence.replace(/\.$/, "").split(/\s([+−=]|-)\s/);
   const ops = parts.filter((_, i) => i % 2 === 1);
   if (ops.length < 2 || ops.filter(o => o === "=").length !== 1) return null;
-  const box = el("div", "ledger");
+  const box = el("div", "calc");
   for (let i = 0; i < parts.length; i += 2) {
     const op = i === 0 ? "" : parts[i - 1];
-    const term = parts[i].trim();
-    const m = term.match(/^(.*?)\s*(₹\s?[\d,]+(?:\.\d+)?)\s*(.*)$/);
-    let label = m ? (m[1] + (m[3] ? " " + m[3] : "")).trim() : term;
-    let amount = m ? m[2] : "";
-    const total = op === "=";
-    if (total) label = label || "Total"; else label = cap(label);
-    const zero = /^₹\s?0(\.0+)?$/.test(amount);
-    const minus = op === "−" || op === "-";
-    const row = el("div", "r" + (total ? " total" : "") + (zero ? " zero" : "") + (minus && !zero ? " minus" : ""));
-    row.append(el("span", "l", total ? "Total" : label), el("span", "a", amount ? (minus ? "− " : "") + amount : ""));
+    const row = el("div", op === "=" ? "total" : ""); row.append(el("span", "op", op), el("span", "", cap(parts[i])));
     box.append(row);
   }
   return box;
 }
-function listBlock(sentence, fold) {
+function listBlock(sentence) {
   // "Parts: A; B; C." -> heading + bullet list, only when there are 3+ items.
   const m = sentence.match(/^([^:;]{2,40}):\s+(.+)$/);
   const body = m ? m[2] : sentence;
@@ -477,15 +462,9 @@ function listBlock(sentence, fold) {
     if (items.length && /^[a-z]/.test(it)) items[items.length - 1] += "; " + it; else items.push(it);
   }
   if (items.length < 3) return null;
-  const ul = el("ul"); for (const it of items) ul.append(el("li", "", cap(it)));
-  if (fold) {  // amount answers: the per-part detail folds away under the ledger
-    const d = el("details", "parts");
-    d.append(el("summary", "", m && /^parts?$/i.test(m[1].trim()) ? "Show part-by-part breakdown" : `Show ${m ? m[1].toLowerCase() : "details"}`), ul);
-    return d;
-  }
   const frag = document.createDocumentFragment();
   if (m) frag.append(el("div", "sub-h", m[1]));
-  frag.append(ul);
+  const ul = el("ul"); for (const it of items) ul.append(el("li", "", cap(it))); frag.append(ul);
   return frag;
 }
 
@@ -528,8 +507,7 @@ function headlineFor(r) {
   const v = r.value;
   if (v === null || v === undefined || v === "") return {};
   if (/^(yes|no)$/i.test(String(v))) return { pill: /^y/i.test(v) ? ["p-yes", "Yes"] : ["p-no", "No"], yesno: true };
-  if (typeof v === "number" && /₹/.test(r.answer)) return { value: inr(v), hero: true };
-  let shown = String(v);
+  let shown = (typeof v === "number" && /₹/.test(r.answer)) ? inr(v) : String(v);
   if (/^[a-z][a-z ]*$/.test(shown)) shown = cap(shown); // claim status: "settled" -> "Settled"
   return { value: shown };
 }
@@ -554,14 +532,14 @@ function renderBody(r, head) {
     const p = el("p", "lead");
     // If the lead sentence already contains the value, highlight it there instead of repeating it above.
     const i = head.value ? lead.toLowerCase().indexOf(head.value.toLowerCase()) : -1;
-    if (i >= 0 && !head.hero) { const n = head.value.length; p.append(lead.slice(0, i), el("strong", "hl", lead.slice(i, i + n)), lead.slice(i + n)); head.value = null; }
+    if (i >= 0) { const n = head.value.length; p.append(lead.slice(0, i), el("strong", "hl", lead.slice(i, i + n)), lead.slice(i + n)); head.value = null; }
     else p.textContent = lead;
     box.append(p);
   }
   let para = [];
   const flush = () => { if (para.length) { box.append(el("p", "", para.join(" "))); para = []; } };
   for (const s of sentences) {
-    const block = (/\s=\s/.test(s) && calcBlock(s)) || listBlock(s, head.hero);
+    const block = (/\s=\s/.test(s) && calcBlock(s)) || listBlock(s);
     if (block) { flush(); box.append(block); } else para.push(s);
   }
   flush();
@@ -590,24 +568,34 @@ function placeName(loc) {
   return cap(l);
 }
 function renderSources(sources) {
-  const out = [el("span", "lbl", sources.length === 1 ? "Source" : "Sources")], seen = new Set();
+  const s = el("div", "srcs"); s.append(el("div", "lbl", sources.length === 1 ? "Source" : `Sources (${sources.length})`));
+  const groups = new Map();
   for (const ref of sources) {
     const str = String(ref);
-    let label;
+    let key, label, type;
     const db = str.match(/^database:\s*(.+)$/i);
     const fm = str.match(/^(.+?\.([A-Za-z0-9]{2,5})),\s*(.+)$/);
-    if (db) label = "Claims records";
-    else if (fm) label = `${shortDoc(fm[1])} · ${placeName(fm[3])}`;
-    else label = shortDoc(str);
-    if (seen.has(label)) continue; seen.add(label);
-    const b = el("button", "chip", label); b.title = `Open ${str}`;
-    b.addEventListener("click", () => openSource(str)); out.push(b);
+    const bare = str.match(/^.+\.([A-Za-z0-9]{2,5})$/);
+    if (db) { key = "Claims database"; type = "Records"; label = db[1].split(/,\s*/).map(x => x.replace(/_/g, " ")).join(", "); }
+    else if (fm) { key = docName(fm[1]); type = DOC_TYPES[fm[2].toLowerCase()] || "File"; label = placeName(fm[3]); }
+    else if (bare) { key = docName(str); type = DOC_TYPES[bare[1].toLowerCase()] || "File"; label = "Open"; }
+    else { key = str; type = ""; label = "Open"; }
+    if (!groups.has(key)) groups.set(key, { type, items: [] });
+    groups.get(key).items.push({ ref: str, label });
   }
-  return out;
-}
-function shortDoc(file) {
-  // "16_Motor_Claims_Manual_2026.pdf" -> "Motor Claims Manual 2026"; "01_Policy_Wording_Private_Car_v4.pdf" -> "Policy Wording Private Car v4"
-  return docName(file).replace(/\s+/g, " ");
+  for (const [name, g] of groups) {
+    const row = el("div", "srow");
+    if (g.type) row.append(el("span", "dtype", g.type));
+    row.append(el("span", "file", name));
+    const seen = new Set();
+    for (const it of g.items) {
+      if (seen.has(it.label)) continue; seen.add(it.label);
+      const b = el("button", "chip", it.label); b.title = `Open ${it.ref}`;
+      b.addEventListener("click", () => openSource(it.ref)); row.append(b);
+    }
+    s.append(row);
+  }
+  return s;
 }
 
 function basisFor(r) {
@@ -617,34 +605,18 @@ function basisFor(r) {
   return ["ok", "Worked out from LaneSure's documents and records, without AI."];
 }
 
-function heroLabel(q, answer) {
-  // A short caption over the amount, from what was asked. Wording only, never a number.
-  const t = (q + " " + answer).toLowerCase();
-  if (/\b(reimburse|most|maximum|limit|up to|cap)\b/.test(q.toLowerCase())) return "Limit";
-  if (/\bpayable|will pay|pays?\b/.test(t)) return "Payable amount";
-  if (/deduct/.test(t)) return "Deduction";
-  return "Amount";
-}
-function renderAnswer(holder, r, q) {
+function renderAnswer(holder, r) {
   holder.innerHTML = "";
   const head = headlineFor(r);
   const c = el("div", "card" + (r.refused ? " refused" : ""));
   const body = renderBody(r, head);   // may move the value into the lead sentence
-  if (head.hero && head.value) {
-    const h = el("div", "hero"); h.append(el("div", "k", heroLabel(q || "", r.answer || "")), el("div", "v", head.value)); c.append(h);
-  } else {
-    const top = el("div", "top");
-    if (head.pill) top.append(el("span", "pill-v " + head.pill[0], head.pill[1]));
-    if (head.value) top.append(el("span", "value", head.value));
-    if (top.childElementCount) c.append(top);
-  }
-  c.append(body);
-  const foot = el("div", "foot");
-  const say = el("button", "say", "🔊 Listen"); say.title = "Read this answer aloud";
-  say.addEventListener("click", () => c.classList.contains("speaking") ? stopSpeaking() : speak(r.speech || r.answer, c));
-  foot.append(say);
-  if (r.sources && r.sources.length) { foot.append(el("span", "sep")); foot.append(...renderSources(r.sources)); }
-  c.append(foot);
+  const top = el("div", "top");
+  if (head.pill) top.append(el("span", "pill-v " + head.pill[0], head.pill[1]));
+  if (head.value) top.append(el("span", "value", head.value));
+  const tools = el("div", "tools"); const say = el("button", "icon say", "🔊"); say.title = "Read aloud"; say.setAttribute("aria-label", "Read this answer aloud");
+  say.addEventListener("click", () => c.classList.contains("speaking") ? stopSpeaking() : speak(r.speech || r.answer, c)); tools.append(say);
+  c.append(tools); if (top.childElementCount) c.append(top); c.append(body);
+  if (r.sources && r.sources.length) c.append(renderSources(r.sources));
   const basis = basisFor(r);
   if (basis) { const m = el("div", "meta " + basis[0], basis[1]); if (r.trace.route) m.title = `How it was answered: ${r.trace.route}`; c.append(m); }
   holder.append(c);
@@ -674,7 +646,7 @@ async function ask(q, spoken) {
     if (!r || typeof r.answer !== "string") {
       renderError(t, q, (r && r.detail && typeof r.detail === "string") ? r.detail : `The assistant could not answer (error ${res.status}). Please try again.`);
     } else {
-      const card = renderAnswer(t, r, q);
+      const card = renderAnswer(t, r);
       if (spoken) speak(r.speech || r.answer, card);  // asked by voice -> answered by voice
     }
   } catch (e) {
@@ -714,12 +686,12 @@ function sentences(t) {  // Chrome stops long utterances after ~15 s, so read a 
 function speakingOn(card) {
   voice.active = true; voice.card = card || null; $("#stop").hidden = false;
   if (card) { card.classList.add("speaking"); const b = card.querySelector(".say");
-    if (b) { b.textContent = "■ Stop"; b.classList.add("on"); b.title = "Stop reading this answer"; } }
+    if (b) { b.textContent = "■ Stop"; b.classList.add("on"); b.title = "Stop reading"; b.setAttribute("aria-label", "Stop reading this answer"); } }
 }
 function speakingOff() {
   voice.active = false; voice.card = null; $("#stop").hidden = true;
   document.querySelectorAll(".card.speaking").forEach(c => { c.classList.remove("speaking"); const b = c.querySelector(".say");
-    if (b) { b.textContent = "🔊 Listen"; b.classList.remove("on"); b.title = "Read this answer aloud"; } });
+    if (b) { b.textContent = "🔊"; b.classList.remove("on"); b.title = "Read aloud"; b.setAttribute("aria-label", "Read this answer aloud"); } });
 }
 async function speak(text, card) {
   stopSpeaking(); if (!text) return;
