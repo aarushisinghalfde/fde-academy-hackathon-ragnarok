@@ -39,6 +39,23 @@ def tokenize(text):
     return [w for w in re.findall(r"[a-z0-9₹]+", t) if w not in STOP]
 
 
+def parse_endorsements(manual_text):
+    """The register of endorsements (Annexure C): [{no, amends, change, effective, status}]."""
+    i = manual_text.find("Annexure C: Register")
+    if i < 0:
+        return []
+    flat = re.sub(r"\s+", " ", manual_text[i:])
+    out = []
+    for m in re.finditer(r"E- ?(\d{2}) (.*?)(?= E- ?\d{2} |LaneSure General|$)", flat):
+        body = m.group(2).strip()
+        mm = re.match(r"(\d{1,2}\.\d{1,2}|Annexure [A-E])\s+(.*?)\s+(\d{1,2} [A-Z][a-z]+ \d{4})\s+(.*)$", body)
+        if not mm:
+            continue
+        out.append({"no": f"E-{m.group(1)}", "amends": mm.group(1), "change": mm.group(2).strip(),
+                    "effective": mm.group(3), "status": mm.group(4).strip()})
+    return out
+
+
 def _split(text, pattern, label):
     """Split text at each match of pattern; return [(locator, chunk)]."""
     out, marks = [], [(m.start(), label(m)) for m in pattern.finditer(text)]
@@ -57,15 +74,16 @@ def chunk_document(file, text, doc_type):
         pat = re.compile(r"^(?:([A-Z]\d{1,2}[A-Z]?) |(Schedule [A-Z])\b)", re.M)
         return _split(text, pat, lambda m: f"clause {m.group(1)}" if m.group(1) else m.group(2))
     if doc_type == "manual":
-        pat = re.compile(r"^(?:(\d{1,2}\.\d{1,2})\s|(Annexure [A-E])\b|(\d{1,2})\. [A-Z])", re.M)
+        # A numbered clause is "7.3  text" (two spaces). A single space is a cross-reference that happens to start
+        # a line ("1.14 does."), or a row of the endorsement register ("7.3 Towing ..."), and must not split.
+        pat = re.compile(r"^(?:(\d{1,2}\.\d{1,2})\s{2,}|(Annexure [A-E]):|(\d{1,2})\. [A-Z])", re.M)
         chunks = _split(text, pat, lambda m: f"section {m.group(1)}" if m.group(1) else (m.group(2) or f"section {m.group(3)}"))
-        # endorsements inside Annexure C become their own chunks
+        # endorsements inside Annexure C become their own chunks, each naming the section it amends
         extra = []
-        for loc, t in chunks:
-            if loc == "Annexure C":
-                flat = re.sub(r"\s+", " ", t)
-                for m in re.finditer(r"E-\s?(\d{2})\s+(.*?)(?=E-\s?\d{2}\s|LaneSure General|$)", flat):
-                    extra.append((f"Annexure C, endorsement E-{m.group(1)}", "Endorsement E-" + m.group(1) + " " + m.group(2)))
+        for e in parse_endorsements(text):
+            extra.append((f"Annexure C, endorsement {e['no']}",
+                          f"Endorsement {e['no']} amends section {e['amends']}: {e['change']} "
+                          f"Effective {e['effective']}. Status: {e['status']}."))
         return chunks + extra
     if doc_type in ("sop",):
         pat = re.compile(r"^(\d{1,2})\. [A-Z]", re.M)
