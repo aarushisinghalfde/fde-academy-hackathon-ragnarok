@@ -772,8 +772,18 @@ else {
   rec.onend = () => {
     const text = voiceIn.text.trim(), go = !voiceIn.cancelled && text;
     setListening(false);
+    if (go && !heardSomething(text)) {   // humming, "la la", "uh um": don't send noise to the assistant
+      $("#q").value = ""; autosize();
+      voiceNote("I didn't catch a question. Press 🎤 and try again, or type it.", true);
+      return;
+    }
     if (go) ask(text, true);
   };
+}
+// Speech only: a question needs at least one real word (3+ different letters, e.g. "claim", "kab", "hello") or a number.
+// Typed text is never filtered, so short typed follow-ups like "no" still reach the assistant.
+function heardSomething(text) {
+  return /\d/.test(text) || (text.toLowerCase().match(/[\p{L}]+/gu) || []).some(w => new Set(w).size >= 3);
 }
 function setListening(on) {
   voiceIn.listening = on; $("#mic").classList.toggle("live", on); $("#listen").hidden = !on;
