@@ -2,5 +2,5 @@
 
 | Person | GitHub handle | What they built | Key commits |
 |---|---|---|---|
-| | | | |
-| | | | |
+| Rishi Raj Singh | [@kashyaprishi276](https://github.com/kashyaprishi276) | Ingestion of every file type, rule parsing and the payable calculator, the knowledge layer (circulars, endorsements, bulletins), the router and handlers, guardrails and masking, the model chain, the conversation layer, the chat and voice UI with Google TTS, retrieval evaluation, Cloud Run deployment, docs (with Claude Code) | `94fa9dd` ingestion · `8c900d8` knowledge layer · `5754e5b` router · `bb7a77a` guardrails · `eaf69e6` UI · `99d8266` conversation · `bc26cf2` retrieval headers |
+| Sagar K | [@sagarkadu16](https://github.com/sagarkadu16) | LangSmith tracing: one masked trace per request, then full-depth spans (handlers, lookups, retrieval context, every model attempt) | `95e2903` · `96de85a` · `c6764ec` (PRs #1, #2) |
