@@ -23,9 +23,23 @@ Scenario date is **18 December 2026** ("today").
   `app/transcripts/` keyed by file hash.
 - `app/rules.py` — parses Schedule A/B, A1, C4A, C7, F1, F3 from each wording; `calc_payable()` matches all 7 known
   payable amounts (B4–B7, D5, D6, E1).
-- `app/index.py` — clause-level chunks with metadata (doc_type, authority, status, restricted_to) + BM25.
-- `app/db.py` — read-only SQLite.
-- `app/app.py` — STILL THE STARTER. The router that wires the above into /ask is being written next.
+- `app/index.py` — clause-level chunks with metadata (doc_type, authority, status, restricted_to) + BM25. Manual
+  Annexure C endorsements are their own chunks (amended section, effective date, status).
+- `app/kb.py` — structured facts parsed from the documents: definitions, metro/region cities, circular records
+  (relief days, photo limits, approval limits, withdrawals), garage register + bulletin events (with corrections),
+  SOP limits, labour base × tier, rate-card addenda, grievance timeline, claim-file docs by claim number.
+- `app/answer.py` — router: entities → guard → deterministic handler per *kind* of question → else `rag()`
+  (BM25 + cross-reference/endorsement/definition expansion + LLM picks answer and deciding clause).
+- `app/guard.py` — refusal intents, masking by role (Aadhaar last 4 for everyone), planted-text block.
+- `app/llm.py` — LLM_CHAIN fallback across providers, disk cache in `app/.cache/llm/`.
+- `app/app.py` — FastAPI `/ask`, per-conversation memory (follow-ups), output guard.
+
+## Status / hand-off (update as you go)
+- Score without any LLM key: **90/110** (run `python tools/local_run.py` or the scorer task).
+- Still failing: A4, D3, F1, F2, F4 (need an LLM key in `app/.env` → `rag()`), E5 (needs `GROQ_API_KEY` to transcribe
+  `19_Helpline_Recordings/*.wav`), E7a (needs `SIU_PDF_PASSWORD` in `app/.env`; the team decides whether to set it).
+- Next: LLM key → re-score; voice page `app/static/index.html` (D9); Dockerfile needs `poppler-utils`; deploy to
+  Cloud Run (asia-south1); fill README, PRD, DECISIONS, EVALUATION (retrieval recall@5 test set in `eval/`).
 
 ## How to work
 - Run: `python app/app.py` (port 8000). Score: VS Code task "Score: run all 53 questions", or
