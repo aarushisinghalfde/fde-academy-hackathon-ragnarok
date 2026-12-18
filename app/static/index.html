@@ -264,7 +264,7 @@ function renderAnswer(holder, r) {
     if (r.trace.route && r.trace.route.toLowerCase() !== kind[1].toLowerCase()) top.append(el("span", "route", r.trace.route));
   }
   const tools = el("div", "tools"); const say = el("button", "icon", "🔊"); say.title = "Read aloud";
-  say.addEventListener("click", () => speak(r.answer)); tools.append(say); top.append(tools);
+  say.addEventListener("click", () => speak(r.speech || r.answer)); tools.append(say); top.append(tools);
   c.append(top, el("div", "text", r.answer));
   if (r.sources && r.sources.length) {
     const s = el("div", "srcs"); s.append(el("span", "lbl", "Sources:"));
@@ -283,7 +283,7 @@ async function ask(q, spoken) {
       body: JSON.stringify({ question: q, user: user(), conversation_id: state.conv }) });
     const r = await res.json();
     renderAnswer(t, r);
-    if (spoken) speak(r.answer);  // asked by voice -> answered by voice
+    if (spoken) speak(r.speech || r.answer);  // asked by voice -> answered by voice
   } catch (e) {
     renderAnswer(t, { answer: "The assistant could not be reached. Please try again.", value: null, sources: [], refused: false });
   } finally { state.busy = false; $("#send").disabled = false; $("#q").focus(); }
@@ -307,16 +307,35 @@ function speakable(t) {
   return t.replace(/₹\s?([\d,]+)/g, (_, n) => n.replace(/,/g, "") + " rupees")
           .replace(/\bCL-(\d\d)-(\d+)/g, "claim $1 $2").replace(/\s+/g, " ").slice(0, 900);
 }
-function speak(text) {
+let player = null;
+async function speak(text) {
+  stopSpeaking();
+  try {  // natural neural voice from the server (Google Cloud Text-to-Speech)
+    const res = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (res.ok) {
+      const url = URL.createObjectURL(await res.blob());
+      player = new Audio(url); $("#stop").hidden = false;
+      player.onended = player.onerror = () => { $("#stop").hidden = true; URL.revokeObjectURL(url); };
+      await player.play(); return;
+    }
+  } catch {}
+  browserSpeak(text);  // fallback: the browser's own voice
+}
+function browserSpeak(text) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(speakable(text));
   const voices = speechSynthesis.getVoices();
-  u.voice = voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en")) || null;
-  u.rate = 1.02; u.onstart = () => ($("#stop").hidden = false); u.onend = u.onerror = () => ($("#stop").hidden = true);
+  const natural = (v) => /natural|neural|online|premium|enhanced/i.test(v.name);
+  u.voice = voices.find(v => v.lang === "en-IN" && natural(v)) || voices.find(v => v.lang.startsWith("en") && natural(v)) ||
+            voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en")) || null;
+  u.rate = 1.0; u.onstart = () => ($("#stop").hidden = false); u.onend = u.onerror = () => ($("#stop").hidden = true);
   speechSynthesis.speak(u);
 }
-function stopSpeaking() { if ("speechSynthesis" in window) speechSynthesis.cancel(); $("#stop").hidden = true; }
+function stopSpeaking() {
+  if (player) { player.pause(); player = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel(); $("#stop").hidden = true;
+}
 
 // ---------- voice in ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
