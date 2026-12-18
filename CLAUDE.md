@@ -38,12 +38,19 @@ Scenario date is **18 December 2026** ("today").
   access_check, dispatch:<group>, calc_payable, sql, bm25.search (retriever), rag, llm.chain, llm, grounded_check,
   output_guard. Any new helper that takes `kb`/`db`/`self` needs `process_inputs`, or the whole KB gets serialised.
 
-## Status / hand-off (update as you go)
-- Score: **103/110** with OpenRouter free models (90/110 with no LLM at all). LLM used on 8 of 53 questions.
-- Still failing: E5 (needs `GROQ_API_KEY` to transcribe
-  `19_Helpline_Recordings/*.wav`), E7a (needs `SIU_PDF_PASSWORD` in `app/.env`; the team decides whether to set it).
-- Next: LLM key → re-score; voice page `app/static/index.html` (D9); Dockerfile needs `poppler-utils`; deploy to
-  Cloud Run (asia-south1); fill README, PRD, DECISIONS, EVALUATION (retrieval recall@5 test set in `eval/`).
+## Status / hand-off (updated 19 Dec, ~04:30)
+- Live: https://fde-academy-hackathon-ragnarok-882093254848.asia-south1.run.app (UI at /, POST /ask, /docs, /health).
+  Deployed from Cloud Shell (project sublime-night-448516-d0, asia-south1); keys passed as env vars, never in git.
+- Local score 107/110 (only E7a: SIU password, deliberately not copied from the IT export). Own set 30/30,
+  calculator 815/815, retrieval recall@5 94%, guardrails 17/17, routing 7/7, conversation 7/7.
+- Docs done: README, EVALUATION, DECISIONS, PRD, TEAM (5 people; brief says "solo or a team of two": check).
+- LEFT BEFORE 9 AM:
+  1. Redeploy latest main (git pull + same gcloud run deploy with GROQ/OPENROUTER/LANGSMITH keys, TTS_VOICE).
+     Text-to-Speech API must be enabled + roles/serviceusage.serviceUsageConsumer on the compute SA.
+  2. Final live scorecard: SSL_CERT_FILE=$(python -m certifi) python tools/runner.py --url <URL>/ask ...
+     && python tools/score.py --scorecard SCORECARD.md, then commit SCORECARD.md.
+  3. Video (8-10 min, own voice, live URL, D9 voice in+out) -> link in README. Script not written yet.
+  4. Fresh screenshots of the current UI in screenshots/.
 
 ## Before every deploy
 - Start the app in a FRESH venv that installs only `app/requirements.txt` (the container installs nothing else):
