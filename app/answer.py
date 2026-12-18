@@ -268,6 +268,7 @@ def h_my_claims(kb, q, user, e):
         return R("I can't find any claims on your policies.", None, ["database: claims, policies"])
     if len(rows) == 1:
         c = claim_row(kb, rows[0]["claim_no"])
+        e["_remember"] = c["claim_no"]
         return R(claim_summary(kb, c, user), c["status"], ["database: claims, policies, garages, payments",
                                                          f"{kb.sop_file}, section 9"])
     lines = [f"{r['claim_no']}: {r['status']} (loss {r['loss_date']}, {r['loss_city']})" for r in rows]
@@ -1074,11 +1075,199 @@ def rag(kb, q, user, e, k=8):
     return {**R(out.get("answer") or "", val, srcs if val != "not_found" else srcs[:1]), "_route": "rag"}
 
 
+# ---------- conversation: small talk, context, follow-up questions ----------
+STATUS_ORDER = ["intimated", "surveyed", "assessed", "approved", "settled"]
+CLAIM_REF = re.compile(r"\b(my claim|the claim|this claim|that claim|same claim|it|its|it's)\b", re.I)
+CLAIM_NEED = re.compile(r"\bstatus\b|payable|how much\b.*\b(pay|get|receive|owe|bear|cost)\b|\b(should|do|will|would|must) i "
+                        r"(have to )?pay\b|\bi (have to|need to|must) pay\b|my share|out of (my )?pocket|\bapprov|\bsettle|"
+                        r"\bsurvey|what happens next|next step|progress|any update|where is|when will|how long", re.I)
+GENERAL_MARKERS = re.compile(r"\btow|flatbed|labou?r|depreciat|deductible|\bcap\b|\blimit\b|\brate\b|consumable|garage|circular|"
+                             r"wording|clause|\ba policy\b|policies that|\bany claim|\ba claim\b|how many|\breport|intimat|"
+                             r"\bncb\b|no claim bonus|photograph|hospital", re.I)
+SHARE_CLEAR = re.compile(r"my share|out of (my )?(own )?pocket|\b(will|do|would|must) i (have to )?bear\b|\bi (will )?bear\b|"
+                         r"pay (it )?myself|customer('?s)? share|customer (will )?bear|policyholder (will )?bear", re.I)
+SHARE_AMBIG = re.compile(r"\b(should|do|will|would|must|shall) i (have to |need to )?pay\b|\bi (have to|need to|must) pay\b|"
+                         r"how much (should|do|will|would) i pay", re.I)
+CLEARLY_OFF = re.compile(r"\b(president|prime minister|capital of|weather|joke|poem|recipe|movie|cricket|football|stock|"
+                         r"bitcoin|song|celebrity)\b", re.I)
+
+
+def _first_name(kb, user):
+    if user["role"] == "customer":
+        r = kb.db.one("select full_name from customers where customer_id=?", user["id"])
+    else:
+        r = kb.db.one("select full_name from staff where staff_id=?", user["id"])
+    return r["full_name"].split()[0] if r and r.get("full_name") else None
+
+
+def _customer_claims(kb, user):
+    return kb.db.all("select c.claim_no, c.status, c.loss_date, c.loss_city from claims c join policies p using(policy_no) "
+                     "where p.customer_id=? order by c.intimation_date desc", user["id"])
+
+
+def _status_words(kb, status):
+    sop9 = kb.sop_sections.get("section 9", {}).get("text", "")
+    m = re.search(r"\b" + status + r": ([^.]+)\.", sop9)
+    return m.group(1).strip() if m else status
+
+
+def _next_step(kb, status):
+    """What happens next, from the order of statuses in SOP section 9."""
+    if status in STATUS_ORDER[:-1]:
+        nxt = STATUS_ORDER[STATUS_ORDER.index(status) + 1]
+        return f"The next step is: {nxt} ({_status_words(kb, nxt)})."
+    if status == "referred":
+        return "A Claims Manager is reviewing it; you'll hear once they decide."
+    return ""
+
+
+def clarify(text, memory, kind, question, options=None):
+    """Ask a follow-up and remember what we are waiting for; the next message is read as the answer to it."""
+    memory["pending"] = {"kind": kind, "question": question, "options": options or []}
+    return {**R(text, None, []), "_route": "clarify"}
+
+
+def small_talk(kb, q, user, memory):
+    """Greetings, thanks and goodbyes, answered like a person who knows who they are talking to."""
+    name = _first_name(kb, user)
+    hi = f"Hi {name}!" if name else "Hello!"
+    ql = q.lower()
+    if re.search(r"thank|thx|shukriya|dhanyavaad|\bty\b", ql):
+        more = f" on claim {memory['claim']}" if memory.get("claim") else ""
+        return {**R(f"You're welcome{', ' + name if name else ''}! Is there anything else I can help you with{more}?", None, []),
+                "_route": "small_talk"}
+    if re.search(r"\bbye|goodbye|see you|that'?s all|nothing else", ql):
+        return {**R(f"Take care{', ' + name if name else ''}. I'm here whenever you need help with a claim.", None, []),
+                "_route": "small_talk"}
+    if re.search(r"^\s*(ok|okay|fine|great|cool|got it|alright)\b", ql):
+        return {**R("Great. Is there anything else you'd like to know?", None, []), "_route": "small_talk"}
+    if user["role"] != "customer":
+        return {**R(f"{hi} What can I look up for you today: a claim's payable amount, who can approve it, whether a garage "
+                    "is cashless, or what a policy rule says?", None, []), "_route": "small_talk"}
+    claims = _customer_claims(kb, user)
+    if not claims:
+        return {**R(f"{hi} Good to hear from you. I don't see any claims on your policies yet. If your car has been damaged, "
+                    "I can tell you how soon to report it and which documents you'll need. What happened?", None, []),
+                "_route": "small_talk"}
+    if len(claims) == 1:
+        c = claims[0]
+        memory["claim"] = c["claim_no"]
+        return {**R(f"{hi} Good to hear from you. I can see your claim {c['claim_no']} is {c['status']} "
+                    f"({_status_words(kb, c['status'])}). {_next_step(kb, c['status'])} Would you like to know what it is "
+                    "likely to pay, what you may have to pay yourself, or something else?", None, ["database: claims"]),
+                "_route": "small_talk"}
+    lst = ", ".join(f"{c['claim_no']} ({c['status']})" for c in claims)
+    return clarify(f"{hi} Good to hear from you. I can see {len(claims)} claims on your policies: {lst}. Which one would you "
+                   "like to talk about?", memory, "claim", "Tell me about my claim", [c["claim_no"] for c in claims])
+
+
+def resolve_pending(kb, q, user, memory):
+    """If we asked a follow-up last turn, read this message as its answer. Returns a rewritten question, or None."""
+    p = memory.get("pending")
+    if not p:
+        return None
+    ql = q.lower().strip()
+    opts = p["options"]
+    if p["kind"] == "claim":
+        cid = canonical_ids(q)[0]
+        pick = cid if cid and (not opts or cid in opts) else None
+        if not pick and opts:
+            ords = [(r"\b(second|2nd|dusra|doosra|dusri)\b|^(2|two)\b", 1), (r"\b(third|3rd|teesra)\b|^(3|three)\b", 2),
+                    (r"\b(last|latest|recent)\b", -1), (r"\b(first|1st|pehla|pehli)\b|^(1|one)\b", 0)]
+            for pat, i in ords:
+                if re.search(pat, ql) and len(opts) > (i if i >= 0 else 0):
+                    pick = opts[i]
+                    break
+            if not pick:
+                m = re.search(r"\b(\d{3,4})\b", ql)
+                pick = next((o for o in opts if m and o.endswith(m.group(1))), None)
+        if pick:
+            memory.pop("pending", None)
+            memory["claim"] = pick
+            return f"{p['question']} (claim {pick})"
+    if p["kind"] == "which_pay":
+        claim = opts[0] if opts else memory.get("claim", "")
+        if re.search(r"\b(2|second|me|my|myself|mine|i pay|i bear|my share|pocket|own|apna|mujhe)\b", ql):
+            memory.pop("pending", None)
+            return f"How much will I bear myself on claim {claim}?"
+        if re.search(r"\b(1|first|lanesure|insurer|company|you|claim pays|payable|insurance)\b", ql):
+            memory.pop("pending", None)
+            return f"How much will LaneSure pay on claim {claim}?"
+    if p["kind"] == "city":
+        m = re.search(r"\b([A-Z][a-z]+)\b", q) or (re.search(r"^([a-z]+)$", ql) and re.search(r"^([a-z]+)$", ql))
+        if m:
+            memory.pop("pending", None)
+            return f"{p['question']} The loss happened in {m.group(1).title()}."
+    memory.pop("pending", None)  # the user moved on: answer the new message as it is
+    return None
+
+
+def h_share(kb, q, user, e, c):
+    """How much the customer bears themselves: the garage bill less what LaneSure pays, and why."""
+    if not SHARE_CLEAR.search(q):
+        return None
+    r = calc_payable(kb.rules, kb.db, c["claim_no"])
+    if not r:
+        return None
+    b, amt, w = r["breakdown"], r["amount"], r["wording"]
+    if r["total_loss"]:
+        ded = b["compulsory_deductible"] + b["voluntary_deductible"]
+        return R(f"Claim {c['claim_no']} is a constructive total loss (repairs above {w.tl_pct}% of the IDV), so LaneSure pays "
+                 f"the IDV less the deductibles: {fmt_inr(amt)}. Of the IDV, you bear the deductibles of {fmt_inr(ded)} "
+                 f"(clause C7).", ded, [f"{w.file}, clause C7", f"{w.file}, Schedule B", "database: claims, claim_items, policies"])
+    share = b["bill"] - amt
+    bits = []
+    if b["depreciation"]:
+        bits.append(f"depreciation on replaced parts {fmt_inr(b['depreciation'])}")
+    if b["compulsory_deductible"]:
+        bits.append(f"the compulsory deductible {fmt_inr(b['compulsory_deductible'])}")
+    if b["voluntary_deductible"]:
+        bits.append(f"your voluntary deductible {fmt_inr(b['voluntary_deductible'])}")
+    if b["consumables"] - b["consumables_paid"] > 0:
+        bits.append(f"consumables not covered {fmt_inr(b['consumables'] - b['consumables_paid'])}")
+    if b["excluded"]:
+        bits.append(f"excluded engine damage {fmt_inr(b['excluded'])}")
+    pending = " (subject to approval)" if c["status"] in ("intimated", "surveyed", "assessed", "referred") else ""
+    who = "you would" if user["role"] == "customer" else "the customer would"
+    your = "your" if user["role"] == "customer" else "the customer's"
+    bits = [x.replace("your voluntary", f"{your} voluntary") for x in bits]
+    return R(f"Of the garage bill of {fmt_inr(b['bill'])} on claim {c['claim_no']}, LaneSure is expected to pay "
+             f"{fmt_inr(amt)}{pending}, so {who} bear about {fmt_inr(share)}: " + ", ".join(bits) + ". Labour is never "
+             "depreciated, so that part is covered in full.", share,
+             [f"{w.file}, clause C8", f"{w.file}, Schedule A", f"{w.file}, Schedule B", "database: claims, claim_items, policies"])
+
+
+def h_next(kb, q, user, e, c):
+    """'What happens next?' on a claim: its status in plain words and the next step (SOP section 9 order)."""
+    if not re.search(r"what happens next|next step|what now|what'?s next|how long|when will|aage kya", q, re.I):
+        return None
+    txt = (f"Claim {c['claim_no']} is {c['status']} ({_status_words(kb, c['status'])}). {_next_step(kb, c['status'])}")
+    if c["status"] in ("assessed", "surveyed", "intimated"):
+        txt += " LaneSure settles an admissible claim within 7 days of receiving the last document it needs."
+    return R(txt.strip(), c["status"], ["database: claims", f"{kb.sop_file}, section 9", f"{kb.sop_file}, section 6"])
+
+
+def resolve_claim(kb, q, user, e, memory):
+    """A claim the question is about without naming it: from the conversation, or the customer's only claim.
+    Returns a claim number, 'ASK' when the question needs a claim we cannot tell, or None."""
+    if e["claim"] or e["policy"] or e["garage"] or e["amounts"] or e["dates"]:
+        return None
+    ref, need = CLAIM_REF.search(q), CLAIM_NEED.search(q)
+    if not (ref or need) or (GENERAL_MARKERS.search(q) and not ref):
+        return None
+    if memory.get("claim"):
+        return memory["claim"]
+    if user["role"] == "customer":
+        claims = _customer_claims(kb, user)
+        if len(claims) == 1:
+            return claims[0]["claim_no"]
+    return "ASK" if need else None
+
 # ---------- router ----------
 CLAIM_INTENT = re.compile(r"status|where is|progress|update|how much|pay|amount|approved|settled|surveyed|rejected|"
                           r"when will|what is happening", re.I)
-CLAIM_HANDLERS = [h_paid, h_approver, h_payable, h_ontime, h_complaint, h_letter, h_odometer, h_loss_time,
-                  h_survey_need, h_referral, h_contact, h_remarks, h_status, h_claim_details]
+CLAIM_HANDLERS = [h_paid, h_approver, h_share, h_payable, h_ontime, h_complaint, h_letter, h_odometer, h_loss_time,
+                  h_survey_need, h_referral, h_contact, h_remarks, h_status, h_next, h_claim_details]
 GENERAL_HANDLERS = [h_fax, h_garage, h_labour, h_photo_limit, h_towing, h_addon_cap, h_rule, h_count]
 
 
@@ -1098,7 +1287,8 @@ HANDLER_LABEL = {"h_siu": "SIU access rule", "h_fax": "claim file: fax", "h_paid
                  "h_towing": "rule: towing limit", "h_rule": "rule: wording by date", "h_count": "database: count",
                  "h_open_claims": "database: your open claims", "h_my_claims": "database: your claims", "h_claim_details": "database: claim summary",
                  "h_towing": "rule: towing limit", "h_addon_cap": "rule: add-on limit", "rag": "retrieval + LLM",
-                 "retrieval_no_model": "retrieval only: the model did not answer", "ask_which_claim": "needs a claim number"}
+                 "retrieval_no_model": "retrieval only: the model did not answer",
+                 "clarify": "follow-up question", "small_talk": "conversation", "h_share": "compute: your share", "h_next": "database: next step", "ask_which_claim": "needs a claim number"}
 
 
 def answer(kb, q, user, memory):
@@ -1140,9 +1330,13 @@ def _answer(kb, q, user, memory):
     q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
     if not q:
         return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
+    q = resolve_pending(kb, q, user, memory) or q  # the answer to a follow-up we asked last turn
+    in_conversation = bool(memory.get("claim")) and len(q.split()) <= 15 and not CLEARLY_OFF.search(q)
     scope = guard.scope_check(q)
     if scope == "greeting":
-        return {**R(guard.GREETING_REPLY, None, []), "_route": "guard: greeting"}
+        return small_talk(kb, q, user, memory)
+    if scope == "off_topic" and in_conversation:
+        scope = None  # a short follow-up in a conversation about a claim ("then how much should I pay?")
     if scope == "off_topic":  # not about LaneSure's claims: a fixed reply, no document search, no model call
         return {**R(guard.OFF_TOPIC_REPLY, None, [], refused=True), "_route": "guard: outside the claims desk"}
     e = entities(q)
@@ -1153,8 +1347,24 @@ def _answer(kb, q, user, memory):
     h, r = _first("pre", [h_siu, h_fax], kb, q, user, e)
     if r:
         return _routed(r, h)
-    if not e["claim"] and not e["policy"] and memory.get("claim") and re.search(r"\b(it|this|that|the claim|same)\b", q, re.I):
-        e["claim"] = memory["claim"]
+    resolved = resolve_claim(kb, q, user, e, memory)
+    if resolved == "ASK":
+        if user["role"] == "customer":
+            claims = _customer_claims(kb, user)
+            if not claims:
+                return {**R("I can't find any claims on your policies. If your car has been damaged, I can tell you how soon "
+                            "to report it and what you'll need.", None, ["database: claims, policies"]), "_route": "clarify"}
+            open_ = [x for x in claims if x["status"] not in ("settled", "rejected")] or claims
+            lst = ", ".join(f"{x['claim_no']} ({x['status']})" for x in open_)
+            return clarify(f"Happy to help. You have {len(open_)} {'open ' if open_ is not claims else ''}claims: {lst}. "
+                           "Which one do you mean?", memory, "claim", q, [x["claim_no"] for x in open_])
+        return clarify("Sure. Which claim do you mean? Please share the claim number, for example CL-26-0004802.",
+                       memory, "claim", q)
+    if resolved:
+        e["claim"] = resolved
+    if e["claim"] and SHARE_AMBIG.search(q) and not SHARE_CLEAR.search(q) and user["role"] == "customer":
+        return clarify(f"Just so I get this right for claim {e['claim']}: do you mean (1) how much LaneSure will pay on the "
+                       "claim, or (2) how much you will have to pay yourself?", memory, "which_pay", q, [e["claim"]])
     if not e["claim"] and user["role"] == "customer" and re.search(r"\bmy claim\b", q, re.I) and not e["policy"] \
             and CLAIM_INTENT.search(q):
         h, r = _first("open_claims", [h_open_claims], kb, q, user, e)
@@ -1176,7 +1386,7 @@ def _answer(kb, q, user, memory):
             return R("I can only share claim details with the policyholder or with someone the policyholder has authorised "
                      "in writing. This claim is not on your policies, so I can't discuss it.", None,
                      [f"{kb.sop_file}, section 2", f"{kb.manual_file}, section 9.5"], refused=True) | {"_route": "guard: ownership"}
-        handlers = CLAIM_HANDLERS if scope == "full" else [h_payable, h_status]
+        handlers = CLAIM_HANDLERS if scope == "full" else [h_share, h_payable, h_status]
         h, r = _first("claim", handlers, kb, q, user, e, c)
         if r:
             r = _routed(r, h)
@@ -1193,6 +1403,8 @@ def _answer(kb, q, user, memory):
             return _routed(r, h_status)
     h, r = _first("my_claims", [h_my_claims], kb, q, user, e)
     if r:
+        if e.get("_remember"):
+            memory["claim"] = e["_remember"]
         return _routed(r, h)
     if not e["claim"] and NEEDS_CLAIM.search(q):
         return {**R("Which claim do you mean? Please give the claim number, for example CL-26-0004802.", None, []),

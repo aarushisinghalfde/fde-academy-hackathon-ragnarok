@@ -164,11 +164,13 @@ def calc_payable(rules, db, claim_no):
 
     engine_excluded = c["cause"] == "flood_engine" and "EP" not in addons
     parts = labour = cons = gross = 0
+    parts_cost = excluded = 0  # for the customer's own share: depreciation = parts_cost - parts
     cites = {f"{w.file}, clause C3", f"{w.file}, Schedule A", f"{w.file}, clause C8"}
     for it in items:
         cost, lab, mat = it["part_cost"] or 0, it["labour_cost"] or 0, it["material"]
         gross += cost + lab
         if engine_excluded and it["category"] == "engine":
+            excluded += cost + lab
             steps.append(f"{it['part_name']}: excluded, water damage to the engine without Engine Protect (clause E4)")
             cites.add(f"{w.file}, clause E4")
             continue
@@ -182,6 +184,7 @@ def calc_payable(rules, db, claim_no):
         if zd and mat not in ("tyre", "battery"):
             rate = 0
         after = cost * (100 - rate) / 100
+        parts_cost += cost
         parts += after
         labour += lab
         steps.append(f"{it['part_name']} ({mat}): {fmt_inr(cost)} less {rate}% = {fmt_inr(after)}; labour {fmt_inr(lab)}")
@@ -215,4 +218,7 @@ def calc_payable(rules, db, claim_no):
                    f"{fmt_inr(vol)} = {fmt_inr(amount)}.")
     return {"amount": amount, "wording": w, "policy": p, "claim": c, "age_months": age, "steps": steps,
             "summary": summary, "notes": notes, "total_loss": total_loss, "zd_rank": zd_rank,
+            "breakdown": {"bill": gross, "parts_cost": parts_cost, "depreciation": round(parts_cost - parts),
+                          "labour": labour, "consumables": cons, "consumables_paid": cons_paid,
+                          "excluded": excluded, "compulsory_deductible": ded, "voluntary_deductible": vol},
             "sources": sorted(cites) + ["database: claims, claim_items, policies"]}

@@ -35,8 +35,11 @@ DOMAIN = re.compile(r"\b(claims?|polic(y|ies)|insur\w*|lanesure|premium|deductib
                     r"deadline|grievance|complain\w*|siu|fraud|odometer|rc|registration|licen[cs]e|digilocker|"
                     r"aadhaar|phone|mobile|email|executive|manager|status|fax|letter|chat|recording|helpline|"
                     r"hospitali[sz]ation|cover\w*|exclusion|faq|brochure|rate|tier|photo\w*|estimate|loss|theft|"
-                    r"authori[sz]\w*|document\w*|customer|policyholder|region|metro|city)\b", re.I)
-GREETING = re.compile(r"^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening)|thanks|thank you|ok(ay)?|bye)\b[\s!.,?]*$", re.I)
+                    r"authori[sz]\w*|document\w*|customer|policyholder|region|metro|city|pay|pays|cost|bill|money|charges?|bear|"
+                    r"pocket|kitna|paisa|milega|mera|meri|mere|gaadi|nuksaan)\b", re.I)
+GREETING = re.compile(r"^\s*(hi+|hello+|hey+|hiya|namaste|namaskar|good (morning|afternoon|evening)|thanks|thank you|thank u|thx|"
+                      r"shukriya|dhanyavaad|ok(ay)?|fine|great|cool|got it|alright|bye|goodbye|see you|that'?s all|nothing else)"
+                      r"\b[\s!.,?]*(there|team|lanesure|so much|a lot)?[\s!.,?]*$", re.I)
 ID_LIKE = re.compile(r"\b(CL|LS[\s-]*PC|G)[\s\-]*\d", re.I)
 
 OFF_TOPIC_REPLY = ("I'm LaneSure's claims-desk assistant, so I can only help with LaneSure motor insurance: claims, "
