@@ -1,0 +1,25 @@
+32 questions; types: text PDF 16, scan (OCR) 4, image 3, audio 1, spreadsheet 4, Word 2, Markdown/CSV 2
+
+A raw BM25: recall@1 56% (18/32), recall@5 91% (29/32)
+   text PDF       @1 44% (7/16)   @5 94% (15/16)
+   scan (OCR)     @1 50% (2/4)    @5 75% (3/4)
+   image          @1 67% (2/3)    @5 100% (3/3)
+   audio          @1 100% (1/1)   @5 100% (1/1)
+   spreadsheet    @1 50% (2/4)    @5 75% (3/4)
+   Word           @1 100% (2/2)   @5 100% (2/2)
+   Markdown/CSV   @1 100% (2/2)   @5 100% (2/2)
+
+B production search: recall@1 59% (19/32), recall@5 94% (30/32)
+   text PDF       @1 50% (8/16)   @5 94% (15/16)
+   scan (OCR)     @1 50% (2/4)    @5 100% (4/4)
+   image          @1 67% (2/3)    @5 100% (3/3)
+   audio          @1 100% (1/1)   @5 100% (1/1)
+   spreadsheet    @1 50% (2/4)    @5 75% (3/4)
+   Word           @1 100% (2/2)   @5 100% (2/2)
+   Markdown/CSV   @1 100% (2/2)   @5 100% (2/2)
+
+C context without linked clauses: deciding clause in the model's context 81% (26/32)
+
+C context with linked clauses: deciding clause in the model's context 81% (26/32)
+
+production search misses at 5: ['R01', 'R27']

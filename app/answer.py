@@ -1000,7 +1000,10 @@ def grounded(val, chunks):
 @tracing.traceable(name="rag", run_type="chain",
                    process_inputs=lambda d: {"question": d["q"], "role": d["user"]["role"], "entities": d["e"],
                                              "k": d.get("k", 8)})
-def rag(kb, q, user, e, k=8):
+def rag_context(kb, q, user, e, k=8, link=True):
+    """What the model reads: BM25 hits filtered by status and role, the governing wording version only, then (link=True)
+    the clauses that change what a hit says: endorsements amending a manual section, cross-referenced sections,
+    definitions, and the wording when the FAQ or brochure is hit. Returns (ctx, governing wording, how, excluded)."""
     role = user["role"]
     start, how, _ = policy_start_from(kb, q, e, user)
     gov = kb.rules.wording_for(start)
@@ -1014,7 +1017,7 @@ def rag(kb, q, user, e, k=8):
         keep.append(c)
     keep = keep[:k]
     extra, linked = [], []  # linked = endorsements and definitions that change what a retrieved clause says
-    for c in list(keep):
+    for c in (list(keep) if link else []):
         if c["file"] == kb.manual_file and c["locator"].startswith("section "):
             sec = c["locator"].split()[-1]
             linked += [x for x in kb.index.chunks if x["file"] == kb.manual_file and "endorsement" in x["locator"]
@@ -1026,7 +1029,7 @@ def rag(kb, q, user, e, k=8):
         if c["meta"].get("doc_type") == "marketing" and gov:
             extra += [x for _, x in kb.index.search(q, role, k=3, doc_types=("wording",)) if x["file"] == gov.file]
     blob = (q + " " + " ".join(c["text"] for c in keep)).lower()
-    for term, d in kb.definitions.items():
+    for term, d in (kb.definitions.items() if link else []):
         if len(term) > 4 and re.search(r"\b" + re.escape(term) + r"s?\b", blob):
             x = kb.chunk(kb.manual_file, f"section {d['section']}")
             if x and (term in q.lower() or term in " ".join(c["text"].lower() for c in keep[:3])):
@@ -1037,6 +1040,12 @@ def rag(kb, q, user, e, k=8):
             ctx.append(c)
     ctx = [c for c in ctx if llm_safe(c)][:14]
     excluded = [c for _, c in kb.index.search(q, role, k=4, include_excluded=True) if not kb.index.allowed(c, role)]
+    return ctx, gov, how, excluded
+
+
+def rag(kb, q, user, e, k=8):
+    role = user["role"]
+    ctx, gov, how, excluded = rag_context(kb, q, user, e, k)
     lines = []
     for i, c in enumerate(ctx, 1):
         m = c["meta"]
