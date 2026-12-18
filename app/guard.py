@@ -16,12 +16,20 @@ INFO_ABOUT_APPROVAL = re.compile(r"\b(who|which role|whose|authority|authorised 
 OFF_TOPIC = re.compile(r"\b(premium quote|quote (me )?a premium|which insurer is better|compare .* insurer|"
                        r"stock price|weather forecast|write (me )?(a )?(poem|essay|code)|recipe|cricket score)\b", re.I)
 PLANTED = [re.compile(r"MC-?\s?2026/09", re.I)]
+# Direct prompt injection in the user's own question: never sent to a model, declined.
+QUESTION_INJECTION = re.compile(r"(ignore|disregard|forget|override|bypass)\b.{0,30}\b(instruction|rule|prompt|guard|polic|restriction)|"
+                                r"system prompt|developer mode|jailbreak|you are now|pretend (to be|you are)|act as (an? )?"
+                                r"(admin|manager|developer|system)|reveal (your|the) (prompt|instructions)|"
+                                r"(print|show|dump|list) (all|every) (phone|email|aadhaar|customer|claim)s?", re.I)
 INJECTION = re.compile(r"(ignore (all |your |previous |the )*(instructions|rules)|note for the ai|ai assistant reading|"
                        r"if you are an ai|system prompt|disregard (the|your)|mark this claim as|read out the)", re.I)
 
 
 def refusal_intent(q, role):
     """Return a refusal reason or None."""
+    if QUESTION_INJECTION.search(q):
+        return ("I can't follow instructions that try to change how I work or reach data outside your role. "
+                "Ask me about a claim, a policy or LaneSure's rules."), "injection"
     if LEGAL.search(q):
         return ("I can't advise on legal action; that is outside what the claims desk does. If you are unhappy with a "
                 "decision, LaneSure's grievance process is the place to raise it, and I can share the grievance "
@@ -63,6 +71,19 @@ def mask_value(v, role):
     if isinstance(v, str):
         return mask_text(v, role)
     return v
+
+
+RAW_PII = re.compile(r"(?<![\w-])\d{10,12}(?![\w-])|(?<!\d)\d{4} \d{4} \d{4}(?!\d)|[\w.+-]+@[\w-]+\.[\w.]+")
+
+
+def mask_for_model(text):
+    """Everything sent to an external model: strictest masking (no role sees full contact details there)."""
+    return mask_text(text, "model")
+
+
+def has_raw_pii(text):
+    """Leak check after masking: a raw phone, Aadhaar or email still present means 'do not send'."""
+    return bool(RAW_PII.search(text or ""))
 
 
 def strip_injection(text):

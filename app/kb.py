@@ -15,6 +15,7 @@ import os
 import re
 from datetime import date
 
+import guard
 from db import DB
 from index import Index, parse_endorsements
 from ingest import load_documents
@@ -48,6 +49,19 @@ class KB:
         self._addenda()
         self._grievance()
         self._claim_files()
+        self._scan_planted()
+
+    def _scan_planted(self):
+        """Every chunk is scanned once: sentences addressed to an AI assistant are kept out of what a model reads
+        (chunk['llm_text']) and counted, so a planted instruction never reaches the LLM as context."""
+        self.planted = []
+        for c in self.index.chunks:
+            clean, n = guard.strip_injection(c["text"])
+            c["llm_text"] = clean
+            if n:
+                c["planted"] = n
+                self.planted.append(f"{c['file']}, {c['locator']}")
+        print(f"planted instructions neutralised in {len(self.planted)} chunk(s): {self.planted}")
 
     # ---------- helpers ----------
     def live(self, d):

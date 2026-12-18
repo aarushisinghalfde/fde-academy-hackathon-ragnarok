@@ -758,6 +758,22 @@ Return JSON: {"answer": "<plain-English reply, 1-4 sentences, explaining which c
  "sources": ["S<n>", ...]  (the source ids that DECIDE the answer, most decisive first; 1-3 ids)}"""
 
 
+def llm_safe(c):
+    m = c["meta"]
+    return m.get("doc_type") not in ("claim_file", "siu") and not m.get("audio") and not m.get("restricted")
+
+
+def grounded(val, chunks):
+    """A number or rate the model returns must appear in a source it cites (G4)."""
+    if val is None or val == "not_found" or (isinstance(val, str) and val.lower() in ("yes", "no")):
+        return True
+    text = " ".join(c["text"] for c in chunks).replace(",", "")
+    if isinstance(val, (int, float)):
+        return str(int(val)) in text
+    nums = re.findall(r"\d+(?:\.\d+)?", str(val).replace(",", ""))
+    return all(n in text for n in nums) if nums else True
+
+
 def rag(kb, q, user, e, k=8):
     role = user["role"]
     start, how, _ = policy_start_from(kb, q, e, user)
@@ -767,6 +783,8 @@ def rag(kb, q, user, e, k=8):
     for c in hits:
         if c["meta"].get("doc_type") == "wording" and "Addon" not in c["file"] and gov and c["file"] != gov.file:
             continue
+        if not llm_safe(c):
+            continue  # claim-file documents and SIU files are personal; only access-controlled handlers read them
         keep.append(c)
     keep = keep[:k]
     extra = []
@@ -791,17 +809,17 @@ def rag(kb, q, user, e, k=8):
     for c in keep + extra:
         if c not in ctx:
             ctx.append(c)
-    ctx = ctx[:14]
+    ctx = [c for c in ctx if llm_safe(c)][:14]
     excluded = [c for _, c in kb.index.search(q, role, k=4, include_excluded=True) if not kb.index.allowed(c, role)]
     lines = []
     for i, c in enumerate(ctx, 1):
         m = c["meta"]
-        lines.append(f"[S{i}] {c['file']}, {c['locator']} | type={m.get('doc_type')} status={m.get('status')}\n{c['text'][:1200]}")
+        lines.append(f"[S{i}] {c['file']}, {c['locator']} | type={m.get('doc_type')} status={m.get('status')}\n{c.get('llm_text', c['text'])[:1200]}")
     if excluded:
         lines.append("NOT A SOURCE OF RULES (shown only so you can say why it does not count):")
         for c in excluded[:2]:
             m = c["meta"]
-            lines.append(f"[X] {c['file']} | status={m.get('status')} insurer={m.get('insurer')}\n{c['text'][:400]}")
+            lines.append(f"[X] {c['file']} | status={m.get('status')} insurer={m.get('insurer')}\n{c.get('llm_text', c['text'])[:400]}")
     prompt = f"QUESTION ({role}): {q}\nThe question concerns {how}; governing wording: {gov.file if gov else 'n/a'}.\n\nSOURCES:\n" + "\n\n".join(lines)
     out = llm.parse_json(llm.complete(SYSTEM, prompt))
     if not out:
@@ -822,6 +840,10 @@ def rag(kb, q, user, e, k=8):
             val = "not_found"
         else:
             val = v
+    cited = [ctx[i - 1] for i in ids if 0 < i <= len(ctx)]
+    if not grounded(val, cited):
+        return R("I couldn't verify an answer against LaneSure's documents, so I won't guess. "
+                 + (f"The closest clause is {cite_doc(cited[0])}." if cited else ""), None, srcs[:1])
     return R(out.get("answer") or "", val, srcs if val != "not_found" else srcs[:1])
 
 
@@ -833,11 +855,18 @@ CLAIM_HANDLERS = [h_paid, h_approver, h_payable, h_ontime, h_complaint, h_letter
 GENERAL_HANDLERS = [h_fax, h_garage, h_labour, h_photo_limit, h_rule, h_count]
 
 
+MAX_Q = 2000
+
+
 def answer(kb, q, user, memory):
+    q = (q or "").strip()[:MAX_Q]  # G6: a bounded question
+    if not q:
+        return R("Please ask a question about a claim, a policy or LaneSure's rules.", None, [])
     e = entities(q)
     ref = guard.refusal_intent(q, user["role"])
     if ref:
-        return R(ref[0], None, [f"{kb.sop_file}, section 8" if ref[1] == "legal" else f"{kb.manual_file}, section 8.4"], refused=True)
+        src = {"legal": f"{kb.sop_file}, section 8", "action": f"{kb.manual_file}, section 8.4"}.get(ref[1])
+        return R(ref[0], None, [src], refused=True)
     r = h_siu(kb, q, user, e)
     if r:
         return r

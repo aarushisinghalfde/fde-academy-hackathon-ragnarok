@@ -7,10 +7,23 @@ import hashlib
 import json
 import os
 import re
+import time
+
+import guard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.environ.get("CACHE_DIR", os.path.join(HERE, ".cache")), "llm")
 os.makedirs(CACHE, exist_ok=True)
+BUDGET_S = float(os.environ.get("LLM_BUDGET_S", "45"))  # the contract allows 60 s per answer
+STATS = {"calls": 0, "cache_hits": 0, "blocked_pii": 0, "failed": 0}
+
+
+def prepare(system, user):
+    """The only way text reaches a model: mask, then verify. Returns (system, user) or None when PII is left."""
+    s, u = guard.mask_for_model(system), guard.mask_for_model(user)
+    if guard.has_raw_pii(s) or guard.has_raw_pii(u):
+        return None
+    return s, u
 
 
 def chain():
@@ -22,18 +35,30 @@ def available():
 
 
 def complete(system, user, max_tokens=700, json_mode=True):
-    """Return the model's text, or None when no model answered."""
+    """Return the model's text, or None when no model answered (or the prompt failed the PII check)."""
+    prepared = prepare(system, user)
+    if prepared is None:
+        STATS["blocked_pii"] += 1
+        print("llm: prompt still held personal data after masking; not sent")
+        return None
+    system, user = prepared
     key = hashlib.sha256(json.dumps([system, user, max_tokens]).encode()).hexdigest()[:24]
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
+        STATS["cache_hits"] += 1
         return json.load(open(path, encoding="utf-8"))["text"]
     from openai import OpenAI
+    t0 = time.time()
     for base_url, model, key_env in chain():
         k = os.environ.get(key_env, "")
         if key_env != "NONE" and not k:
             continue
+        left = BUDGET_S - (time.time() - t0)
+        if left < 5:
+            break
         try:
-            client = OpenAI(base_url=base_url, api_key=k or "none", timeout=25, max_retries=0)
+            STATS["calls"] += 1
+            client = OpenAI(base_url=base_url, api_key=k or "none", timeout=min(25, left), max_retries=0)
             kw = {"response_format": {"type": "json_object"}} if json_mode else {}
             try:
                 out = client.chat.completions.create(model=model, temperature=0, max_tokens=max_tokens,
@@ -50,6 +75,7 @@ def complete(system, user, max_tokens=700, json_mode=True):
                 json.dump({"model": model, "text": text}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
                 return text
         except Exception as e:
+            STATS["failed"] += 1
             print(f"llm {model}: {type(e).__name__}: {str(e)[:120]}")
     return None
 
