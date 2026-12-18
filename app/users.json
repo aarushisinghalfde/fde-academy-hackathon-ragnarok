@@ -6,8 +6,8 @@
       "role": "customer",
       "user_id": "CU-12225",
       "name": "Customer CU-12225",
-      "salt": "1e281430613d341c306c32533e8989df",
-      "hash": "37177987352e611e9a02e8578a68a423db10abd282798d5327f1b88a4002daf8",
+      "salt": "5e675f7526cab3088f0a4831f9dac6b0",
+      "hash": "9db9b918f68835a7646468a065c83831312cdde164a19d954822a9d0c855abbc",
       "iterations": 200000
     },
     {
@@ -15,8 +15,8 @@
       "role": "customer",
       "user_id": "CU-10020",
       "name": "Customer CU-10020",
-      "salt": "64c7e605628be047f1c81765dde3530a",
-      "hash": "d8e30d278b96ed583d83e4efbdff124316510a37a4c9179204426ade739426a5",
+      "salt": "ab918e2a50022e69c3ea06b940b50fca",
+      "hash": "35cb2c2ba5eabfeb97c567e0ab05d7e4dae65cdc061ff6f069f86077cd61a078",
       "iterations": 200000
     },
     {
@@ -24,8 +24,8 @@
       "role": "claims_executive",
       "user_id": "ST-003",
       "name": "Claims Executive ST-003",
-      "salt": "3c7e1cd0d60abf3bdaef1a418ae9bb47",
-      "hash": "59b25b78ca2a1f0a7dbc829215b97fa7ccdcba8f70a05dc9c3de3ccbcac38da1",
+      "salt": "b61a1a75418e03c9748d04c6617a4fd7",
+      "hash": "454a72b001f865452e083f3a7f0836db2bf1e687b131897e24a48034c96f009f",
       "iterations": 200000
     },
     {
@@ -33,8 +33,8 @@
       "role": "claims_manager",
       "user_id": "ST-031",
       "name": "Claims Manager ST-031",
-      "salt": "e38cf04c75c7e86fc998cbce7ce5d007",
-      "hash": "aed8e579e734b14cda4fb64f16ad473b7c656d8b13ee905d8d4ddf141c38e370",
+      "salt": "9d3845a19c932532b3b0d6d6f4806e3c",
+      "hash": "02ee5483950fa65e8482da79e2b76821c191c4a119f40372e8f7a42cb4f1fbe1",
       "iterations": 200000
     }
   ]

@@ -3,7 +3,8 @@
     python tools/add_user.py add <username> <role> <user_id> [--name "Display name"]   # asks for the password
     python tools/add_user.py remove <username>
     python tools/add_user.py list
-    python tools/add_user.py seed-demo      # demo accounts with random passwords, written to app/demo_logins.txt
+    python tools/add_user.py seed-demo [--password PW]   # demo accounts (random passwords unless --password),
+                                                         # written to app/demo_logins.txt
 
 role is one of: customer, claims_executive, claims_manager. app/demo_logins.txt is git-ignored: share it with the
 team privately, never commit it.
@@ -38,7 +39,8 @@ def main():
     a = sub.add_parser("add"); a.add_argument("username"); a.add_argument("role", choices=auth.ROLES)
     a.add_argument("user_id"); a.add_argument("--name")
     r = sub.add_parser("remove"); r.add_argument("username")
-    sub.add_parser("list"); sub.add_parser("seed-demo")
+    sub.add_parser("list")
+    sd = sub.add_parser("seed-demo"); sd.add_argument("--password", help="one password for every demo account")
     args = p.parse_args()
     users = auth.load_users()
 
@@ -58,7 +60,7 @@ def main():
         lines = ["# Demo sign-in accounts for the LaneSure page. Git-ignored: never commit this file.",
                  "# username | role | user ID | password"]
         for username, role, uid, name in DEMO:
-            pw = secrets.token_urlsafe(9)
+            pw = args.password or secrets.token_urlsafe(9)
             users = upsert(users, username, role, uid, name, pw)
             lines.append(f"{username} | {role} | {uid} | {pw}")
         auth.save_users(users)
