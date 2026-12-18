@@ -8,6 +8,8 @@ data folder changes a rate, the calculator follows it.
 import re
 from datetime import date
 
+import tracing
+
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"], 1)}
 TODAY = date(2026, 12, 18)
@@ -126,6 +128,7 @@ def completed_months(d0, d1):
     return max(m, 0)
 
 
+@tracing.traceable(name="calc_payable", run_type="tool", process_inputs=lambda d: {"claim_no": d["claim_no"]})
 def calc_payable(rules, db, claim_no):
     """Return dict(amount, wording, steps, sources, notes) worked out under the policy terms."""
     c = db.one("select * from claims where claim_no=?", claim_no)
