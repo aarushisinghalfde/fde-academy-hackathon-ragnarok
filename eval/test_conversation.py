@@ -103,6 +103,10 @@ def noise_mid_conversation_gets_the_fixed_off_topic_reply():
     ask("What is the status of my claim?", u, c)
     r = ask("La La, La La la.", u, c)
     assert r["refused"] and "claims-desk assistant" in r["answer"], r
+    r = ask("Haan ho gaya bol bhaai.", u, c)  # Hinglish chit-chat, no question about the claim
+    assert r["refused"] and "claims-desk assistant" in r["answer"], r
+    r = ask("Mera paisa kab aayega?", u, c)   # a real Hinglish follow-up still counts
+    assert not r["refused"], r
 
 
 @test
