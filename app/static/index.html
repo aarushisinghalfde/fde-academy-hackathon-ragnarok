@@ -461,7 +461,7 @@ function listBlock(sentence) {
     // A lowercase item ("labour ₹2,300") belongs to the item before it ("Radiator: ₹6,600 less 10%").
     if (items.length && /^[a-z]/.test(it)) items[items.length - 1] += "; " + it; else items.push(it);
   }
-  if (items.length < 3) return null;
+  if (items.length < (m ? 2 : 3)) return null;  // "Parts: A; B." is a list; a bare "A; B" stays a sentence
   const frag = document.createDocumentFragment();
   if (m) frag.append(el("div", "sub-h", m[1]));
   const ul = el("ul"); for (const it of items) ul.append(el("li", "", cap(it))); frag.append(ul);
@@ -506,7 +506,9 @@ function headlineFor(r) {
   if (r.value === "not_found") return { pill: ["p-nf", "Not available"] };
   const v = r.value;
   if (v === null || v === undefined || v === "") return {};
-  if (/^(yes|no)$/i.test(String(v))) return { pill: /^y/i.test(v) ? ["p-yes", "Yes"] : ["p-no", "No"], yesno: true };
+  // A Yes/No label only when the answer itself opens with yes or no ("What can I give instead?" gets no label).
+  if (/^(yes|no)$/i.test(String(v)) && /^\s*(yes|no)\b/i.test(String(r.answer || ""))) return { pill: /^y/i.test(v) ? ["p-yes", "Yes"] : ["p-no", "No"], yesno: true };
+  if (/^(yes|no)$/i.test(String(v))) return {};
   let shown = (typeof v === "number" && /₹/.test(r.answer)) ? inr(v) : String(v);
   if (/^[a-z][a-z ]*$/.test(shown)) shown = cap(shown); // claim status: "settled" -> "Settled"
   return { value: shown };
@@ -662,7 +664,8 @@ async function openSource(ref) {
     if (!res.ok) { $("#dmeta").textContent = res.status === 403 ? "Not shown for your role." : "Source text not available.";
       const j = await res.json().catch(() => ({})); $("#dtext").textContent = j.detail || ""; return; }
     const j = await res.json(); $("#dtitle").textContent = j.title;
-    $("#dmeta").textContent = [j.kind && `type: ${j.kind}`, j.status && `status: ${j.status}`].filter(Boolean).join(" · ");
+    const words = (x) => cap(String(x).replace(/_/g, " "));  // "in_force" -> "In force"
+    $("#dmeta").textContent = [j.kind && words(j.kind), j.status && words(j.status)].filter(Boolean).join(" · ");
     $("#dtext").textContent = j.text;
   } catch { $("#dmeta").textContent = "Source text not available."; }
 }
